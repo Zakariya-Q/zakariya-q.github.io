@@ -101,6 +101,7 @@ function start(hero: HTMLElement) {
   guide.hidden = false; measure();
   if (calm.matches && !posing) return;
   // Windows shorter than the opening itself (phones held sideways) keep the still page until someone asks to go in.
-  const begin = async () => { await (loading ??= load()); if (scrollY < 40 && !location.hash && innerHeight >= stage.offsetHeight) open(); };
+  // One pixel of slack: with display scaling the opening can be 768.5 high, which one side rounds up and the other down.
+  const begin = async () => { await (loading ??= load()); if (scrollY < 40 && !location.hash && innerHeight >= stage.offsetHeight - 1) open(); };
   if (document.readyState === 'complete') void begin(); else addEventListener('load', () => void begin(), { once: true });
 }

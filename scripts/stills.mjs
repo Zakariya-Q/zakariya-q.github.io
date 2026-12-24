@@ -1,4 +1,4 @@
-// Photographs the hero scene for three files in public/: the two still images and the social card.
+// Photographs the hero scene for four files in public/: the three still images and the social card.
 // Run after `npm run build`:  npm run stills
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -15,10 +15,11 @@ const card = '.site-header,.sky,.guide,.still,.front .actions{display:none!impor
 const shots = [
   { file: 'hero-still.webp', width: 1920, height: 1080, css: sceneOnly, quality: 80 },
   { file: 'hero-still-tall.webp', width: 390, height: 780, scale: 2, css: sceneOnly, quality: 78 },
+  { file: 'hero-still-tablet.webp', width: 820, height: 1093, scale: 1.5, css: sceneOnly, quality: 78 },
   { file: 'social.png', width: 1200, height: 630, css: card },
 ];
 for (const shot of shots) {
-  const context = await browser.newContext({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: shot.scale ?? 1 });
+  const context = await browser.newContext({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: shot.scale ?? 1, bypassCSP: true }); // it hides the text with a style of its own
   const page = await context.newPage();
   await page.addInitScript(() => new MutationObserver(() => document.documentElement?.setAttribute('data-pose', '')).observe(document, { childList: true }));
   await page.goto(site.url, { waitUntil: 'load' });

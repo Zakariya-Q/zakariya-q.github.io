@@ -120,8 +120,9 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
     target = add(target, side, pointer.sx * 0.035 * within); target = [target[0], target[1] + pointer.sy * 0.025 * within, target[2]];
     const forward = unit(subtract(target, eye)), right = unit(cross(forward, [0, 1, 0])), up = cross(right, forward);
     // Tall screens see more from top to bottom, so that the sides are not cut off.
-    const fov = along((k) => k[2], place), half = Math.tan((fov * Math.PI) / 360) * Math.max(1, mix(0.70, 0.74, within) / aspect);
-    const wide = smoothstep(1, 1.7, aspect), sx = mix(0.41 * wide, 0.24 * wide, within) * smoothstep(last, last - 1.4, place), sy = mix(mix(-0.17, 0.06, tall), 0.24 * tall, within) * smoothstep(last, last - 1.4, place);
+    const fov = along((k) => k[2], place), tablet = smoothstep(1, 0.85, aspect) * smoothstep(0.58, 0.7, aspect) * out, half = Math.tan((fov * Math.PI) / 360) * Math.max(1, mix(0.70, 0.74, within) / aspect) * (1 + 0.24 * tablet);
+    // Outside, the mound stands where it does in the still picture (16 to 9, cut at the sides), so nothing jumps when the live scene takes over.
+    const wide = smoothstep(1, 1.7, aspect), beside = 0.41 * smoothstep(0.95, 1.3, aspect) * Math.max(1, 16 / 9 / aspect), sx = mix(beside, 0.24 * wide, within) * smoothstep(last, last - 1.4, place), sy = mix(mix(-0.17, 0.06, tall) - 0.13 * tablet, 0.24 * tall, within) * smoothstep(last, last - 1.4, place);
     const camera = lens(half, aspect, sx, sy, eye, right, up, forward, out > 0.5 ? 0.05 : 0.006, out > 0.02 ? 60 : 8);
     return { camera, eye, right, up, forward, lens: [half * aspect, half, sx, sy], planes: planes(camera) };
   }

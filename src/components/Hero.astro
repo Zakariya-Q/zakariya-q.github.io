@@ -13,6 +13,7 @@ const stops = (await getProjects()).filter((p) => p.id in chamberNotes);
       <h1 id="hero-title">{site.name}</h1>
     </div>
     <picture class="still">
+      <source media="(max-aspect-ratio: 1/1) and (min-width: 47.51rem)" srcset={link('hero-still-tablet.webp')} width="1230" height="1640" />
       <source media="(max-width: 47.5rem)" srcset={link('hero-still-tall.webp')} width="780" height="1560" />
       <img src={link('hero-still.webp')} width="1920" height="1080" alt="" fetchpriority="high" />
     </picture>
@@ -133,6 +134,7 @@ const stops = (await getProjects()).filter((p) => p.id in chamberNotes);
 
   /* Squarer windows bring the mound under the text, so darken that corner. */
   @media (max-aspect-ratio: 3/2) and (min-width: 47.51rem) { .front { background: radial-gradient(80% 130% at 0 100%, rgb(13 17 19 / 0.94) 35%, transparent 75%); } }
+  @media (max-aspect-ratio: 1/1) and (min-width: 47.51rem) { .front { padding-bottom: 7.5rem; background: linear-gradient(transparent, rgb(13 17 19 / 0.86) 45%); } }
   @media (max-width: 70rem) {
     .sky { display: none; }
     .copy { max-width: 28rem; }

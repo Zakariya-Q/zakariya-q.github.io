@@ -142,6 +142,12 @@ for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], 
   if (live) { await page.click('[data-motion]'); await page.click('[data-next]'); await settle(page, 400); await page.click('[data-next]'); await settle(page, 700); check(`a chamber has no overlaps at ${width} by ${height}`, [...await clash(['[data-here]', '.controls', '.leave']), ...await page.evaluate(() => (document.querySelector('[data-here]')?.getBoundingClientRect().top ?? -1) < 0 ? ['the text runs off the top'] : [])]); }
   await close();
 }
+{ // Display scaling gives heights such as 768.5, which must not switch the journey off
+  const { page, close } = await open('/about/', { ...lighter, reducedMotion: 'no-preference', viewport: { width: 1024, height: 768 } });
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const stage = document.querySelector('.stage'); if (stage) stage.style.height = 'calc(100svh + 0.55px)'; }));
+  await page.goto(site.url); check('the journey opens when the height is a fraction', !(await page.waitForSelector('[data-live]').catch(() => null)));
+  await close();
+}
 { // Sound: nothing until it is asked for, never harsh, and gone when it should be
   const context = await browser.newContext({ ...lighter, viewport: { width: 390, height: 640 } }), page = await context.newPage(), asked = []; page.setDefaultTimeout(120000);
   page.on('request', (r) => r.url().includes('/sound/') && asked.push(r.url()));
