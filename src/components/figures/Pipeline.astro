@@ -1,0 +1,36 @@
+---
+import Figure from '../Figure.astro';
+/** Real source names on the left, from the version 1 datasets, and the one name they map to. */
+const steps = [
+  { name: 'Five sources', detail: 'GRQA, Water Quality Portal and three STORET states' },
+  { name: 'One set of names', detail: '49 variables, 89 mappings, 92 unit rules' },
+  { name: 'One table layout', detail: 'Observations, stations and variables' },
+  { name: 'Checks', detail: 'Missing values, ranges, links and duplicates' },
+  { name: 'Fixed splits', detail: 'Each station is in training or testing, never both' },
+  { name: 'Same scoring', detail: '7 models, 11 variables, stored scores' },
+];
+const inputs = [40, 95, 150, 205, 260];
+---
+<Figure caption="How HWIN-Bench version 1 works. Five sources with their own names and units become one table, and every model is then trained and scored in the same way.">
+  <div class="pipe">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      {inputs.map((y, i) => <><path d={`M10 ${y}C110 ${y} 120 150 200 150`} style={`--i:${i}`} /><circle cx="10" cy={y} r="6" /></>)}
+      <path d="M200 150H292" class="out" /><circle cx="200" cy="150" r="11" class="hub" />
+    </svg>
+    <ol class="steps">{steps.map((s) => <li><p class="step">{s.name}</p><p>{s.detail}</p></li>)}</ol>
+  </div>
+</Figure>
+<style>
+  .pipe { display: grid; gap: 2rem; align-items: center; }
+  svg { width: 100%; max-width: 20rem; height: auto; }
+  path { fill: none; stroke: var(--measured); stroke-width: 1.5; opacity: 0.75; }
+  .out { stroke-width: 7.5; opacity: 1; } circle { fill: var(--measured); } .hub { fill: var(--night); stroke: var(--ice); stroke-width: 3; }
+  .steps { display: grid; border-top: 1px solid var(--line); }
+  .steps li { display: grid; gap: 0.1rem 2rem; padding-block: 0.95rem; border-bottom: 1px solid var(--line); }
+  .steps .step { color: var(--chalk); font: 440 var(--step-1)/1.3 var(--display); }
+  .steps p:last-child { color: var(--ash); }
+  @media (min-width: 60rem) {
+    .pipe { grid-template-columns: 4fr 8fr; gap: var(--gutter); }
+    .steps li { grid-template-columns: 5fr 7fr; align-items: baseline; }
+  }
+</style>

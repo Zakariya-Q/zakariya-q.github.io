@@ -1,0 +1,50 @@
+---
+import Figure from '../Figure.astro';
+import trace from '../../data/trace-m5-piezo1.json';
+
+/** `bleed` runs the signal from one edge of the window to the other. */
+interface Props { bleed?: boolean }
+const { bleed } = Astro.props;
+
+const { low, high, binsPerBlock, noisyBins, seconds } = trace;
+const W = 1200, H = 300, mid = H / 2, scale = (mid - 6) / Math.max(...high, ...low.map(Math.abs));
+const x = (i: number) => +(((i + 0.5) / low.length) * W).toFixed(1);
+const bar = (i: number) => `M${x(i)} ${(mid - high[i] * scale).toFixed(1)}V${(mid - low[i] * scale).toFixed(1)}`;
+const bins = low.map((_, i) => i);
+const own = bins.filter((i) => i % binsPerBlock < noisyBins).map(bar).join('');
+const rest = bins.filter((i) => i % binsPerBlock >= noisyBins).map(bar).join('');
+---
+<Figure caption={`Real data: ${Math.round(seconds)} seconds from one piezo sensor inside mound M5. The spikes that repeat about once a second come from the logger saving to its card. Hide them to see what is left to study. This short piece does not show what caused any single spike.`}>
+  <div class:list={["trace", { bleed }]} data-trace>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Vibration over ${Math.round(seconds)} seconds. Tall spikes repeat about once a second where the logger saves to its card.`}>
+      <path d={`M0 ${mid}H${W}`} class="zero" />
+      <path d={rest} class="rest" />
+      <path d={own} class="own" />
+    </svg>
+    <div class="axis" aria-hidden="true"><span>0 s</span><span>10</span><span>20</span><span>{Math.round(seconds)} s</span></div>
+    <button type="button" class="button plain" data-hide aria-pressed="false" hidden>Hide the logger's own noise</button>
+  </div>
+</Figure>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-trace]').forEach((box) => {
+    const button = box.querySelector<HTMLButtonElement>('[data-hide]')!;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const on = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(on));
+      box.classList.toggle('clean', on);
+    });
+  });
+</script>
+<style>
+  svg { width: 100%; height: clamp(11rem, 24vw, 21rem); overflow: visible; }
+  .bleed svg { width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); height: clamp(14rem, 34vw, 32rem); }
+  path { fill: none; vector-effect: non-scaling-stroke; }
+  .zero { stroke: var(--line); }
+  .rest { stroke: var(--measured); stroke-width: 1.6; }
+  .own { stroke: var(--line-strong); stroke-width: 1.6; transition: opacity 0.35s, transform 0.35s; transform-origin: center; }
+  .clean .own { opacity: 0; transform: scaleY(0.05); }
+  .axis { display: flex; justify-content: space-between; margin-top: 0.5rem; font: 400 0.9375rem/1.4 var(--mono); color: var(--ash); }
+  button { margin-top: 1.1rem; }
+  button[aria-pressed='true'] { background: var(--ice); color: var(--night); box-shadow: none; }
+</style>

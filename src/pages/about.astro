@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactBand from '../components/ContactBand.astro';
+import PageHead from '../components/PageHead.astro';
+import { link, site } from '../data/site';
+
+/** Oldest first. Add a line only when you could show proof of it. */
+const path = [
+  { when: '2023 to 2026', what: 'Studied Botany, Zoology and Chemistry at A.V. College, Osmania University, Hyderabad.' },
+  { when: '2025', what: 'Started recording vibration in termite mounds, working with Dr. Sridhar Gunde at Nizam College.' },
+  { when: 'August 2026', what: 'Released version 1 of HWIN-Bench, a water-quality benchmark. Its confidence intervals were corrected in the months after.' },
+  { when: 'December 2026', what: 'Published 28.5 hours of vibration recordings from six termite mounds as an open dataset.' },
+];
+---
+<Base title="About" description={`${site.fullName} is an early-career researcher in Hyderabad working on termite behaviour, field instruments and reproducible machine learning.`} type="profile">
+  <PageHead title="About" />
+  <div class="wrap split top">
+    <p class="lead">I am {site.fullName}, usually Zakariya or Zak. I studied biology, and I am an early-career researcher in Hyderabad, India.</p>
+    <div class="flow measure">
+      <p>I started with a question about termites: how does a colony with no leader decide where to build, and when to stop? I still can't answer it. Trying to has taught me to build loggers, clean data and distrust a good score.</p>
+      <p>I now divide my time between termite mounds and water-quality data. Both come down to the same problem. A measurement is easy to make, and it takes work to know what it means.</p>
+    </div>
+  </div>
+  <section class="wrap section" aria-labelledby="path">
+    <h2 id="path">So far</h2>
+    <ol class="path">{path.map((p) => <li><p class="data">{p.when}</p><p>{p.what}</p></li>)}</ol>
+  </section>
+  <section class="wrap section split" aria-labelledby="how">
+    <h2 id="how">How I work</h2>
+    <ul class="ways">
+      <li><h3>Look for the ways it could be wrong</h3><p>Every project page lists its limits, and one of my results is on this site because <a href={link('notes/withdrawn-result/')}>it had to be withdrawn</a>.</p></li>
+      <li><h3>Decide the test before seeing the answer</h3><p>For the held-out termite mound, the plan was set before anything was recorded there.</p></li>
+      <li><h3>Leave enough behind for someone to check</h3><p>That means raw data, code and tests wherever they can be shared.</p></li>
+    </ul>
+  </section>
+  <ContactBand />
+</Base>
+<style>
+  .top { padding-bottom: var(--section); }
+  .path { margin-top: 2.5rem; border-top: 1px solid var(--line); }
+  .path li { display: grid; gap: 0.25rem var(--gutter); padding-block: 1.35rem; border-bottom: 1px solid var(--line); } .path p:last-child { max-width: 40rem; } .path .data { font-size: 1rem; color: var(--ash); }
+  .ways { display: grid; gap: 2.5rem; max-width: 40rem; } .ways h3 { margin-bottom: 0.5rem; }
+  @media (min-width: 60rem) { .path li { grid-template-columns: 5fr 7fr; } }
+</style>

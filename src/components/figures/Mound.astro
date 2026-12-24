@@ -1,0 +1,11 @@
+---
+import Figure from '../Figure.astro';
+import { link } from '../../data/site';
+---
+<Figure caption="A computer model, not a photograph. Cables run from sensors in the walls and the opening to one small logger on the ground.">
+  <div class="crop"><img src={link('hero-still.webp')} width="1920" height="1080" loading="lazy" alt="A tall mound of red earth with a broken opening. Thin black cables run down it to a small grey box in the grass." /></div>
+</Figure>
+<style>
+  .crop { overflow: hidden; aspect-ratio: 16 / 10; }
+  img { width: 160%; max-width: none; height: auto; margin: -24% 0 0 -60%; }
+</style>

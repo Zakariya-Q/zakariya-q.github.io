@@ -1,0 +1,80 @@
+/* Colour carries meaning on this site: ice marks measured or computed things, sand marks things observed in the field. */
+:root {
+  --night: #0d1113;
+  --graphite: #161c1f;
+  --line: #2a3337;
+  --line-strong: #6b787c;
+  --chalk: #ede8de;
+  --ash: #a3adb0;
+  --ice: #a5d4e6;
+  --sand: #ddb67f;
+
+  --display: 'STIX Two Text Variable', 'STIX Two Text', Georgia, serif;
+  --body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+
+  --step--1: 0.875rem;
+  --step-0: clamp(1.0625rem, 1.02rem + 0.2vw, 1.1875rem);
+  --step-1: clamp(1.25rem, 1.17rem + 0.4vw, 1.5rem);
+  --step-2: clamp(1.55rem, 1.35rem + 0.95vw, 2.15rem);
+  --step-3: clamp(2.05rem, 1.6rem + 2.1vw, 3.4rem);
+  --step-4: clamp(2.6rem, 1.75rem + 4.1vw, 5.4rem);
+
+  --gutter: clamp(1.25rem, 4.6vw, 4.5rem);
+  --section: clamp(5rem, 11vw, 10.5rem);
+  --measure: 34rem;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--night); scrollbar-color: #3a464b var(--night); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; overflow-x: clip; background: var(--night); color: var(--chalk);
+  font: 400 var(--step-0)/1.6 var(--body); font-synthesis: none; text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote { margin: 0; }
+ul[class], ol[class] { padding: 0; list-style: none; }
+img, svg, canvas { display: block; max-width: 100%; }
+h1, h2, h3 { font-family: var(--display); font-weight: 420; line-height: 1.06; letter-spacing: -0.018em; text-wrap: balance; }
+h1 { font-size: var(--step-4); letter-spacing: -0.03em; }
+h2 { font-size: var(--step-3); }
+h3 { font-size: var(--step-2); line-height: 1.14; }
+p { text-wrap: pretty; }
+code { font-family: var(--mono); font-size: 0.92em; }
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: var(--line-strong); }
+a:hover { color: var(--ice); text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; border-radius: 2px; }
+::selection { background: var(--ice); color: var(--night); }
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+.wrap { width: min(100%, 90rem); margin-inline: auto; padding-inline: var(--gutter); }
+.section { padding-block: var(--section); }
+.section + .section { padding-top: 0; }
+.lead { font: 400 var(--step-1)/1.46 var(--body); color: var(--chalk); max-width: 38rem; }
+.quiet { color: var(--ash); }
+.data { font-family: var(--mono); font-size: var(--step--1); line-height: 1.5; }
+.measure { max-width: var(--measure); }
+.flow > * + * { margin-top: 1.1em; }
+
+/* Two columns that start on different lines, so pages keep a left-hand edge for headings. */
+.split { display: grid; gap: 1.75rem var(--gutter); }
+@media (min-width: 60rem) { .split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+
+.button {
+  display: inline-flex; align-items: center; min-height: 3rem; padding: 0.55rem 1.35rem; border-radius: 1.5rem;
+  background: var(--chalk); color: var(--night); font-weight: 560; text-decoration: none; transition: background-color 0.16s;
+}
+.button:hover { background: var(--ice); color: var(--night); }
+.button.plain { background: none; color: var(--chalk); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.button.plain:hover { color: var(--ice); box-shadow: inset 0 0 0 1px var(--ice); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.skip { position: fixed; left: 1rem; top: -5rem; z-index: 50; background: var(--chalk); color: var(--night); padding: 0.75rem 1.1rem; border-radius: 4px; }
+.skip:focus { top: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media print { .site-header, .site-footer, .hero canvas { display: none; } body { background: #fff; color: #000; } }

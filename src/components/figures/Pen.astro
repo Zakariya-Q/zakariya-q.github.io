@@ -1,0 +1,27 @@
+---
+import Figure from '../Figure.astro';
+---
+<Figure caption="Concept drawing. Nothing shown here has been built, and the readings are left blank on purpose.">
+  <svg viewBox="0 0 1200 380" role="img" aria-label="Line drawing of a pen-shaped instrument in three parts, a swappable sensing tip, a reading unit and a cap, next to a phone with blank readings.">
+    <g class="body">
+      <path d="M60 190 L150 158 H330 V222 H150 Z" /><path d="M330 150 H700 V230 H330 Z" /><path d="M700 156 H826 Q850 156 850 190 Q850 224 826 224 H700 Z" />
+      <path d="M150 158 V222 M180 158 V222 M300 158 V222" class="thin" />
+      <path d="M60 190 H20 M70 180 Q40 172 26 156 M70 200 Q40 208 26 224" class="wave" />
+      <rect x="372" y="172" width="150" height="36" rx="4" class="thin" /><circle cx="560" cy="190" r="9" class="thin" /><path d="M600 170 V210 M612 170 V210 M624 170 V210 M636 170 V210 M648 170 V210" class="thin" />
+      <path d="M868 190 Q900 150 932 190 T996 190" class="wave" />
+      <rect x="1010" y="52" width="160" height="290" rx="20" /><path d="M1032 100 H1090 M1032 160 H1100 M1032 220 H1080 M1032 280 H1094" class="thin" /><path d="M1116 100 H1148 M1116 160 H1148 M1116 220 H1148 M1116 280 H1148" class="blank" />
+    </g>
+    <g class="label">
+      <path d="M225 222 V292 M515 230 V292 M775 224 V292" class="lead" />
+      <text x="225" y="318" text-anchor="middle">Swappable tip</text><text x="515" y="318" text-anchor="middle">Reading unit</text><text x="775" y="318" text-anchor="middle">Cap and power</text><text x="1090" y="372" text-anchor="middle">Phone app</text>
+    </g>
+  </svg>
+</Figure>
+<style>
+  svg { width: 100%; height: auto; }
+  path, rect, circle { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .thin { stroke: var(--line-strong); stroke-width: 1.5; } .wave { stroke: var(--ice); stroke-width: 1.5; } .blank { stroke: var(--sand); stroke-dasharray: 5 6; }
+  .lead { stroke: var(--line-strong); stroke-width: 1; }
+  text { font-size: 22px; }
+  @media (max-width: 47.5rem) { text { font-size: 40px; } }
+</style>

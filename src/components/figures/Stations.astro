@@ -1,0 +1,37 @@
+---
+import Figure from '../Figure.astro';
+import stations from '../../data/stations.json';
+
+interface Props { beside?: boolean }
+const { beside = true } = Astro.props;
+const rows = stations as [number, number, number, number][];
+const [south, north, west, east] = [41.0, 47.35, -73.75, -66.75];
+const W = 640, k = Math.cos((44.2 * Math.PI) / 180), H = Math.round((W * (north - south)) / ((east - west) * k));
+const x = (lon: number) => ((lon - west) / (east - west)) * W, y = (lat: number) => ((north - lat) / (north - south)) * H;
+const steps = [
+  { label: 'Under 6 mg/L', max: 6 }, { label: '6 to 8', max: 8 }, { label: '8 to 10', max: 10 }, { label: 'Over 10', max: Infinity },
+].map((s, i, all) => ({
+  ...s, d: rows.filter((r) => r[3] < s.max && r[3] >= (all[i - 1]?.max ?? -1)).map((r) => `M${x(r[1]).toFixed(1)} ${y(r[0]).toFixed(1)}h0`).join(''),
+}));
+const cities = [{ n: 'Boston', at: [42.36, -71.06], dx: 12, a: 'start' }, { n: 'Portland', at: [43.66, -70.26], dx: 12, a: 'start' }, { n: 'Burlington', at: [44.48, -73.21], dx: 10, a: 'start' }, { n: 'Hartford', at: [41.76, -72.68], dx: -10, a: 'end' }] as const;
+---
+<Figure beside={beside} caption="Every dot is one of the 1,525 monitoring stations in the benchmark, at its real position in New England. Brighter dots had more oxygen in a typical reading. No coastline or border is drawn, so the empty areas are places with no station in the data.">
+  <div class="map">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Dot map of 1,525 stream stations across Connecticut, Maine, Massachusetts, New Hampshire, Rhode Island and Vermont. Massachusetts is the most crowded.">
+      {steps.map((s, i) => <path d={s.d} class={`s${i}`} />)}
+      {cities.map((c) => <text x={x(c.at[1]) + c.dx} y={y(c.at[0]) + 5} text-anchor={c.a}>{c.n}</text>)}
+    </svg>
+    <ul class="legend">{steps.map((s, i) => <li class={`k${i}`}>{s.label}</li>)}</ul>
+  </div>
+</Figure>
+<style>
+  .map { max-width: 52rem; }
+  svg { width: 100%; height: auto; max-height: 82vh; }
+  path { fill: none; stroke-width: 5; stroke-linecap: round; }
+  .s0 { stroke: #2b5a75; } .s1 { stroke: #3f86ae; } .s2 { stroke: #6fb6da; } .s3 { stroke: #c3e6f4; }
+  @media (max-width: 40rem) { text { font-size: 25px !important; } }
+  text { font-size: 16px; paint-order: stroke; stroke: var(--night); stroke-width: 5px; stroke-linejoin: round; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; font-size: 1rem; }
+  .legend li::before { content: ''; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.5rem; background: var(--c); }
+  .k0 { --c: #2b5a75; } .k1 { --c: #3f86ae; } .k2 { --c: #6fb6da; } .k3 { --c: #c3e6f4; }
+</style>

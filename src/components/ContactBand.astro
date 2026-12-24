@@ -1,0 +1,16 @@
+---
+import { site } from '../data/site';
+---
+<section class="wrap section band" aria-labelledby="contact-band">
+  <h2 id="contact-band">Have data, a question, or an opening?</h2>
+  <div class="flow measure">
+    <p>I am looking for research assistant and research engineering roles, scientific AI evaluation work, and data analysis projects with a clear question.</p>
+    <p><a class="mail" href={`mailto:${site.email}`}>{site.email}</a></p>
+  </div>
+</section>
+<style>
+  .band { display: grid; gap: 1.75rem var(--gutter); }
+  h2 { max-width: 13ch; }
+  .mail { font: 420 clamp(1.3rem, 5.2vw, 2.15rem)/1.3 var(--display); overflow-wrap: anywhere; }
+  @media (min-width: 60rem) { .band { grid-template-columns: 7fr 5fr; align-items: end; } }
+</style>

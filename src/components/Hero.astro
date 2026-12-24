@@ -1,0 +1,157 @@
+---
+import { chamberNotes } from '../data/journey';
+import { getProjects } from '../data/content';
+import { link, site } from '../data/site';
+import Status from './Status.astro';
+
+/** The chambers follow the order of the projects. A project needs a chamber in mound/src/main.cpp to appear here. */
+const stops = (await getProjects()).filter((p) => p.id in chamberNotes);
+---
+<section class="hero" data-hero data-files={link('mound/')} data-sounds={link('sound/')} aria-labelledby="hero-title">
+  <div class="stage">
+    <div class="wrap title">
+      <h1 id="hero-title">{site.name}</h1>
+    </div>
+    <picture class="still">
+      <source media="(max-width: 47.5rem)" srcset={link('hero-still-tall.webp')} width="780" height="1560" />
+      <img src={link('hero-still.webp')} width="1920" height="1080" alt="" fetchpriority="high" />
+    </picture>
+    <canvas class="scene" data-scene role="img" aria-label="A tall termite mound of red earth in low evening sun, broken open near the base. Cables run from four sensors in its walls to a small logger on the ground. Inside is a tunnel with five chambers."></canvas>
+
+    <div class="wrap sky" data-signals hidden>
+      <canvas class="traces" data-traces width="560" height="200" aria-hidden="true"></canvas>
+      <p class="note">Simulated signals from the four sensors</p>
+    </div>
+
+    <div class="wrap front">
+      <div class="copy">
+        <p class="role">{site.role}<span>{site.fields.join('. ')}.</span></p>
+        <p class="headline">{site.headline}</p>
+        <div class="actions">
+          <a class="button" href={link('projects/')}>See the projects</a>
+          <a class="button plain" href={link('contact/')}>Contact</a>
+        </div>
+      </div>
+    </div>
+
+    <ol class="wrap stops" aria-label="Projects inside the mound">
+      {stops.map(({ id, data }) => (
+        <li data-stop={id}>
+          <Status status={data.status} />
+          <h2><a href={link(`projects/${id}/`)}>{data.name}</a></h2>
+          <p>{data.summary}</p>
+          <p class="seen">{chamberNotes[id]}</p>
+          <a class="button" href={link(`projects/${id}/`)}>Open this project</a>
+        </li>
+      ))}
+    </ol>
+
+    <div class="wrap exit"><a class="leave" href="#intro" data-leave>Skip the tour</a></div>
+
+    <div class="wrap guide" data-guide hidden>
+      <p class="sr-only" aria-live="polite" data-where></p>
+      <div class="controls">
+        <button type="button" data-tap>Tap the mound</button>
+        <button type="button" class="icon" data-sound aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path class="waves" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.4 7.4 0 0 1 0 10.4" /><path class="mute" d="M15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2" /></svg><span class="label">Sound</span>
+        </button>
+        <button type="button" class="icon" data-motion data-playing>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8.5 6v12M15.5 6v12" /><path class="play" d="M8 5.5v13l10.5-6.5z" /></svg><span class="label">Pause</span>
+        </button>
+        <button type="button" data-back>Back</button>
+        <button type="button" class="go" data-next>Go inside</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../scripts/hero';
+</script>
+
+<style>
+  .hero { position: relative; --s: 0; }
+  .stage { position: relative; height: 100svh; min-height: 36rem; overflow: hidden; isolation: isolate; }
+  /* While the scene is live, scrolling carries the camera through the mound before the page goes on. */
+  .hero[data-live] { height: calc((var(--screens) + 1) * 100svh); }
+  .hero[data-live] .stage { position: sticky; top: 0; }
+  /* The opening uses the whole window, however wide it is. */
+  .stage .wrap { width: 100%; }
+
+  .title { position: absolute; inset: clamp(4.6rem, 11svh, 8rem) 0 auto; opacity: calc(1 - var(--s) * 1.7); }
+  h1 { font-size: clamp(4.4rem, min(19.5vw, 37svh), 24rem); font-weight: 400; line-height: 0.86; letter-spacing: -0.04em; margin-left: -0.03em; white-space: nowrap; }
+
+  .scene, .still img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .still img { object-fit: cover; }
+  .scene { opacity: 0; transition: opacity 0.9s; touch-action: pan-y; }
+  .hero[data-ready] .scene { opacity: 1; }
+  .hero[data-ready] .still { opacity: 0; transition: opacity 0.9s 0.2s; }
+
+  .front, .sky, .guide, .stops, .exit { position: absolute; pointer-events: none; }
+  .front, .sky { opacity: calc(1 - var(--s) * 2.4); }
+  .hero[data-deep] :is(.front, .sky, [data-tap]) { visibility: hidden; }
+  .front { inset: auto 0 0; padding-block: 7rem clamp(1.75rem, 5svh, 3.75rem); background: radial-gradient(62% 125% at 0 100%, rgb(13 17 19 / 0.88) 28%, transparent 78%); }
+  .sky { inset: clamp(5.5rem, 13svh, 8rem) 0 auto; display: grid; justify-content: end; }
+  .sky[hidden] { display: none; }
+  .copy { max-width: 33rem; pointer-events: auto; }
+  .role { font-size: 1.0625rem; }
+  .role span { display: block; color: var(--ash); text-wrap: balance; }
+  .headline { font: 420 var(--step-2)/1.16 var(--display); letter-spacing: -0.015em; margin-block: 0.7rem 1.5rem; text-wrap: balance; }
+  .traces { width: clamp(13rem, 19vw, 18rem); height: clamp(4.5rem, 11svh, 6.25rem); }
+  .note { font-size: var(--step--1); line-height: 1.35; margin-top: 0.4rem; color: var(--ash); }
+
+  .guide { inset: auto 0 0; padding-bottom: clamp(1.75rem, 5svh, 3.75rem); display: flex; justify-content: end; }
+  .guide[hidden] { display: none; }
+  .guide > :not(.sr-only) { pointer-events: auto; }
+  .exit { inset: 1.25rem 0 auto; display: none; justify-content: end; }
+  .hero[data-deep] .exit { display: flex; }
+  .leave { pointer-events: auto; font-size: 1rem; padding: 0.55rem 1.1rem; border-radius: 1.5rem; background: rgb(13 17 19 / 0.6); }
+  .controls { display: flex; gap: 0.5rem; }
+  .controls button { min-height: 2.9rem; padding-inline: 1.15rem; border-radius: 1.5rem; background: rgb(13 17 19 / 0.78); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 1rem; white-space: nowrap; }
+  .controls button:hover { color: var(--ice); box-shadow: inset 0 0 0 1px var(--ice); }
+  .controls .go { background: var(--chalk); color: var(--night); box-shadow: none; font-weight: 560; }
+  .controls .go:hover { background: var(--ice); color: var(--night); }
+  .controls button[disabled] { color: var(--ash); cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
+  .icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
+  .icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  [aria-pressed='true'] .mute, [aria-pressed='false'] .waves, [data-playing] .play, [data-motion]:not([data-playing]) .pause { display: none; }
+  .controls [aria-pressed='true'] { color: var(--ice); }
+  .hero:not([data-ready]) :is([data-tap], [data-motion], [data-sound]), .hero:not([data-live]) [data-back], .hero:not([data-deep]) [data-back] { display: none; }
+
+  .stops { display: none; inset: 0; padding-inline: var(--gutter); }
+  .hero[data-live] .stops { display: grid; }
+  .stops li {
+    position: relative; isolation: isolate; grid-area: 1 / 1; align-self: end; justify-self: start; max-width: 27rem; padding-bottom: clamp(2rem, 11svh, 7rem);
+    opacity: 0; visibility: hidden; transform: translateY(0.75rem); transition: opacity 0.14s, transform 0.14s, visibility 0s 0.14s;
+  }
+  .stops li::before { content: ''; position: absolute; z-index: -1; inset: -14rem -9rem -8rem -6rem; background: radial-gradient(closest-side, rgb(13 17 19 / 0.86) 30%, transparent); }
+  .stops li[data-here] { opacity: 1; visibility: visible; transform: none; transition: opacity 0.45s 0.14s, transform 0.45s 0.14s, visibility 0s 0.14s; pointer-events: auto; }
+  .stops h2 { font-size: var(--step-3); margin-block: 0.5rem 0.9rem; }
+  .stops h2 a { text-decoration: none; }
+  .stops h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .seen { color: var(--ash); margin-block: 0.7rem 1.4rem; }
+
+  /* Squarer windows bring the mound under the text, so darken that corner. */
+  @media (max-aspect-ratio: 3/2) and (min-width: 47.51rem) { .front { background: radial-gradient(80% 130% at 0 100%, rgb(13 17 19 / 0.94) 35%, transparent 75%); } }
+  @media (max-width: 70rem) {
+    .sky { display: none; }
+    .copy { max-width: 28rem; }
+    .front { padding-bottom: 6.5rem; }
+    .stops li { padding-bottom: 7rem; }
+  }
+  @media (max-width: 47.5rem) {
+    .title { inset-block-start: 5.4rem; }
+    .front { padding-block: 4.5rem 5.6rem; background: linear-gradient(transparent, rgb(13 17 19 / 0.88) 45%); }
+    .headline { margin-block: 0.5rem 1.1rem; }
+    [data-tap] { display: none; }
+    .guide { padding-bottom: 1.25rem; }
+    .controls .icon { width: 2.9rem; padding: 0; }
+    .icon .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stops li { max-width: none; justify-self: stretch; padding-bottom: 5.9rem; }
+    .stops li::before { inset: -6rem calc(var(--gutter) * -1) -2rem; background: linear-gradient(transparent, rgb(13 17 19 / 0.94) 38%); }
+    .stops h2 { margin-block: 0.35rem 0.5rem; }
+    .stops p { font-size: 1.0625rem; line-height: 1.5; }
+    .seen { margin-block: 0.4rem 1rem; }
+  }
+  @media (max-width: 24rem) { .controls { gap: 0.4rem; } .controls button { padding-inline: 0.95rem; } }
+</style>

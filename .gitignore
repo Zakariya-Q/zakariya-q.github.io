@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+test-results/
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+.DS_Store
+mound/build/

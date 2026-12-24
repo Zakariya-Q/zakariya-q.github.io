@@ -1,0 +1,31 @@
+---
+/** A small drawing for a project in a list. The first two use the real numbers. */
+import trace from '../data/trace-m5-piezo1.json';
+interface Props { name?: string }
+const { name } = Astro.props;
+
+const from = 96, count = 128, mid = 60, scale = 56 / 420;
+const spike = (own: boolean) => Array.from({ length: count }, (_, i) => i + from)
+  .filter((i) => (i % trace.binsPerBlock < trace.noisyBins) === own)
+  .map((i) => `M${(((i - from + 0.5) / count) * 320).toFixed(1)} ${(mid - trace.high[i] * scale).toFixed(1)}V${(mid - trace.low[i] * scale + 0.8).toFixed(1)}`).join('');
+const errors = [0.84, 1.06, 1.46];
+const inputs = [12, 36, 60, 84, 108];
+---
+<svg class="glyph" viewBox="0 0 320 120" aria-hidden="true">
+  {name === 'trace' && <><path d={spike(true)} class="dim" /><path d={spike(false)} class="ice" /></>}
+  {name === 'stations' && errors.map((e, i) => <path d={`M8 ${24 + i * 36}H${(8 + (e / 1.46) * 300).toFixed(0)}`} class="ice bar" />)}
+  {name === 'pipeline' && <>{inputs.map((y) => <path d={`M6 ${y}C90 ${y} 110 60 176 60`} class="ice" />)}<path d="M176 60H314" class="ice thick" /><circle cx="176" cy="60" r="7" /></>}
+  {name === 'slots' && <><g class="gt"><text x="20" y="78">0|1</text></g><path d="M124 62H188M180 54L188 62L180 70" class="dim" /><g class="gt swap"><text x="208" y="78">1|0</text></g></>}
+  {name === 'pen' && <path d="M8 60L48 42H112V78H48ZM112 38H226V82H112M112 38V82M226 41H274Q286 41 286 60Q286 79 274 79H226ZM128 50H178V70H128Z" class="draft" />}
+</svg>
+<style>
+  .glyph { width: 100%; max-width: 20rem; height: auto; overflow: hidden; }
+  path { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.3s, stroke 0.3s; }
+  .ice { stroke: #4c9fcb; } .dim { stroke: var(--line-strong); } .thick { stroke-width: 6; }
+  .bar { stroke-width: 13; stroke-linecap: butt; } .draft { stroke: var(--ash); stroke-dasharray: 5 5; }
+  circle { fill: var(--night); stroke: var(--ice); stroke-width: 2.5; }
+  text { font: 400 46px var(--mono); fill: var(--ash); letter-spacing: -2px; }
+  .swap text { fill: var(--ice); }
+  :global(li:is(:hover, :focus-within)) .glyph path.dim { opacity: 0.12; }
+  :global(li:is(:hover, :focus-within)) .glyph .ice, :global(li:is(:hover, :focus-within)) .glyph .draft { stroke: var(--ice); }
+</style>

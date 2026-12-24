@@ -1,0 +1,38 @@
+---
+import Figure from '../Figure.astro';
+import scores from '../../data/oxygen-scores.json';
+
+const models = ['Mean', 'Physics', 'Ridge', 'Random forest', 'Gradient boosting'];
+const names: Record<string, string> = { Mean: 'Always the average', Physics: 'Physics, one number', Ridge: 'Ridge regression' };
+const splits = [['random', 'Random rows'], ['new site', 'New sites'], ['new state', 'New states']] as const;
+const value = (split: string, model: string) => scores.find((s) => s.split === split && s.model === model)!.mae;
+/** Two decimals, rounding halves up as the published table does. */
+const two = (v: number) => (Math.round(v * 100 + 1e-6) / 100).toFixed(2);
+const show = ['Gradient boosting', 'Random forest'];
+const max = 1.6;
+---
+<Figure caption="Average error in mg/L for the two best models. Longer is worse. The model and the data are the same in each group. Only the test changes.">
+  <div class="groups">
+    {show.map((model) => (
+      <div class="group">
+        <p class="name">{model}</p>
+        {splits.map(([key, label]) => (
+          <div class="row"><span>{label}</span><span class="track"><span class="bar" style={`--w:${((value(key, model) / max) * 100).toFixed(1)}%`}></span><b>{two(value(key, model))}</b></span></div>
+        ))}
+      </div>
+    ))}
+  </div>
+  <table slot="table">
+    <thead><tr><th scope="col">Model</th>{splits.map((s) => <th scope="col">{s[1]}</th>)}</tr></thead>
+    <tbody>{models.map((m) => <tr><th scope="row">{names[m] ?? m}</th>{splits.map((s) => <td class="n">{two(value(s[0], m))}</td>)}</tr>)}</tbody>
+  </table>
+</Figure>
+<style>
+  .groups { display: grid; gap: 2.25rem; max-width: 46rem; }
+  .name { margin-bottom: 0.5rem; }
+  .row { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: 1rem; min-height: 2rem; }
+  .row > span:first-child { color: var(--ash); font-size: 1rem; }
+  .track { display: flex; align-items: center; gap: 0.75rem; }
+  .bar { width: var(--w); height: 1rem; border-radius: 0 4px 4px 0; background: var(--measured); }
+  b { font: 400 1rem/1 var(--mono); }
+</style>

@@ -1,0 +1,12 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import ProjectList from '../../components/ProjectList.astro';
+import { getProjects } from '../../data/content';
+const projects = await getProjects();
+---
+<Base title="Projects" description="Termite vibration logging, water-quality benchmarks, genetic variant tools and one instrument concept, each with its status and limits.">
+  <PageHead title="Projects" lead="Each page says what was asked, what was found, what went wrong and how finished it is. A filled mark means finished work. A hollow one means it is still moving." />
+  <div class="wrap end"><ProjectList projects={projects} /></div>
+</Base>
+<style>.end { padding-bottom: var(--section); }</style>

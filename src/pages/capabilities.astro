@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactBand from '../components/ContactBand.astro';
+import PageHead from '../components/PageHead.astro';
+import { link } from '../data/site';
+
+/** Each skill is listed with something that shows it. Add a row only when there is evidence to link to. */
+const rows: { skill: string; done: string; proof: [string, string][] }[] = [
+  { skill: 'Embedded systems', done: 'An ESP32 logger that reads five filtered channels 500 times a second and has run for hours in wild termite mounds.', proof: [['Termite vibration logging', 'projects/termite-vibration/']] },
+  { skill: 'Signal processing', done: 'Filtering, transient detection, power spectra, and tracing a repeating noise back to the SD card.', proof: [['The logger that heard itself', 'notes/logger-noise/']] },
+  { skill: 'Experimental design', done: 'Bench, termite-free and inactive-mound controls, and one mound held out under a written plan.', proof: [['How the recordings were made', 'projects/termite-vibration/#method']] },
+  { skill: 'Machine learning', done: 'Baselines, grouped splits, and finding the leak that made a model look right.', proof: [['Why my first termite result was withdrawn', 'notes/withdrawn-result/'], ['Stream oxygen benchmark', 'projects/stream-oxygen/']] },
+  { skill: 'Data engineering', done: 'Five water-quality sources brought to one set of names, units and tables, with checks at each step.', proof: [['HWIN-Bench', 'projects/hwin-bench/']] },
+  { skill: 'Benchmark engineering', done: 'Fixed data, splits and scoring, so results from different models can be compared.', proof: [['HWIN-Bench', 'projects/hwin-bench/'], ['Random splits flatter models', 'notes/random-splits/']] },
+  { skill: 'Reproducibility', done: 'Checksums on raw data, automated tests, an open dataset, and corrections when a number was wrong.', proof: [['Open dataset on Zenodo', 'https://doi.org/10.5281/zenodo.25492972'], ['HWIN-Bench corrections', 'projects/hwin-bench/#findings']] },
+  { skill: 'Python and scientific computing', done: 'NumPy, SciPy, pandas, scikit-learn and pytest are used across these projects.', proof: [['All projects', 'projects/']] },
+];
+---
+<Base title="Capabilities" description="Practical skills in embedded systems, signal processing, machine learning, data and benchmark engineering, each linked to work that shows it.">
+  <PageHead title="Capabilities" lead="What I can do, each with a piece of work you can check. I take the assistance of AI tools." />
+  <div class="wrap end">
+    <dl>
+      {rows.map((r) => (
+        <div>
+          <dt>{r.skill}</dt>
+          <dd><p>{r.done}</p><p class="proof">{r.proof.map(([label, to]) => <a href={to.startsWith('http') ? to : link(to)}>{label}</a>)}</p></dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+  <ContactBand />
+</Base>
+<style>
+  .end { padding-bottom: var(--section); }
+  dl > div { display: grid; gap: 0.6rem var(--gutter); padding-block: clamp(1.5rem, 3vw, 2.4rem); border-top: 1px solid var(--line); }
+  dt { font: 420 var(--step-2)/1.14 var(--display); letter-spacing: -0.018em; }
+  dd { max-width: 40rem; } .proof { display: flex; flex-wrap: wrap; gap: 0.1rem 1.75rem; margin-top: 0.4rem; } .proof a { padding-block: 0.3rem; }
+  @media (min-width: 60rem) { dl > div { grid-template-columns: 5fr 7fr; align-items: baseline; } }
+</style>

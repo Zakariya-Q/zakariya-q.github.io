@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { getNotes, longDate } from '../../data/content';
+import { link } from '../../data/site';
+const notes = await getNotes();
+---
+<Base title="Notes" description="Short notes from the bench and the field: mistakes, checks and small findings.">
+  <PageHead title="Notes" lead="Short pieces from the bench and the field, mostly about mistakes and the checks that found them." />
+  <ul class="wrap list">
+    {notes.map((n) => (
+      <li>
+        <time datetime={n.data.date.toISOString().slice(0, 10)} class="data quiet">{longDate(n.data.date)}</time>
+        <div><h2><a href={link(`notes/${n.id}/`)}>{n.data.title}</a></h2><p class="quiet">{n.data.summary}</p></div>
+      </li>
+    ))}
+  </ul>
+</Base>
+<style>
+  .list { padding-bottom: var(--section); padding-left: var(--gutter); list-style: none; }
+  li { position: relative; display: grid; gap: 0.6rem var(--gutter); padding-block: clamp(1.75rem, 3.4vw, 2.9rem); border-top: 1px solid var(--line); }
+  h2 { font-size: var(--step-2); margin-bottom: 0.6rem; } p { max-width: 38rem; }
+  a { text-decoration: none; } a::after { content: ''; position: absolute; inset: 0; } li:hover a { color: var(--ice); text-decoration: underline; text-decoration-thickness: 1px; }
+  @media (min-width: 60rem) { li { grid-template-columns: 4fr 8fr; align-items: baseline; } }
+</style>

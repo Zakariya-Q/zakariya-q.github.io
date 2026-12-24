@@ -1,0 +1,100 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import Links from '../../components/Links.astro';
+import Status from '../../components/Status.astro';
+import { figure } from '../../components/figures';
+import { getNotes, getProjects, getPublications, type Project } from '../../data/content';
+import { link, site } from '../../data/site';
+
+export const getStaticPaths = (async () => {
+  const projects = await getProjects();
+  return projects.map((project, i) => ({ params: { slug: project.id }, props: { project, next: projects[(i + 1) % projects.length] } }));
+}) satisfies GetStaticPaths;
+
+const { project, next } = Astro.props as { project: Project; next: Project };
+const { data } = project;
+const notes = (await getNotes()).filter((n) => n.data.project?.id === project.id);
+const outputs = (await getPublications()).filter((p) => p.data.project?.id === project.id);
+
+/** Split the rendered Markdown at each h2, so headings can sit in the left column and figures can follow a section. */
+const html = (project.rendered?.html ?? '').replaceAll('href="/', `href="${link()}`);
+const sections = html.split(/(?=<h2 )/).filter((s) => s.trim()).map((part) => {
+  const match = part.match(/^<h2 id="([^"]*)">([\s\S]*?)<\/h2>/);
+  return { id: match?.[1] ?? 'overview', title: match?.[2].replace(/<[^>]+>/g, '') ?? '', body: match ? part.slice(match[0].length) : part };
+});
+for (const name of Object.keys(data.sectionFigures)) if (!sections.some((s) => s.title === name)) throw new Error(`${project.id}: no section called "${name}" for a figure`);
+const Main = data.figure ? figure(data.figure) : null;
+const schema = {
+  '@type': 'CreativeWork', name: data.title, alternateName: data.name, description: data.summary, creativeWorkStatus: data.status,
+  url: new URL(Astro.url.pathname, Astro.site).href, author: { '@type': 'Person', name: site.fullName, sameAs: site.orcid },
+};
+---
+<Base title={data.name} description={data.summary} schema={schema} type="article">
+  <article>
+    <header class="wrap head">
+      <h1>{data.title}</h1>
+      <div class="intro">
+        <p class="lead">{data.summary}</p>
+        <p class="question"><span class="quiet">The question:</span> {data.question}</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Status</dt><dd><Status status={data.status} draft={data.draft} /><p class="quiet">{data.statusNote}</p></dd></div>
+        <div><dt>My part</dt><dd>{data.role}</dd></div>
+        <div><dt>When</dt><dd>{data.period}</dd></div>
+        <div><dt>Data</dt><dd>{data.data}</dd></div>
+        {data.tools.length > 0 && <div><dt>Tools</dt><dd>{data.tools.join(', ')}</dd></div>}
+        {data.links.length > 0 && <div><dt>Links</dt><dd><Links links={data.links} /></dd></div>}
+      </dl>
+    </header>
+    {Main && <div class="wrap main-figure"><Main /></div>}
+    <div class="wrap body">
+      {sections.map((s) => {
+        const Extra = data.sectionFigures[s.title] ? figure(data.sectionFigures[s.title]) : null;
+        return (
+          <section class="part" aria-labelledby={s.id}>
+            <h2 id={s.id}>{s.title}</h2>
+            <div class="prose" set:html={s.body} />
+            {Extra && <div class="extra"><Extra /></div>}
+          </section>
+        );
+      })}
+      {(outputs.length > 0 || notes.length > 0) && (
+        <section class="part" aria-labelledby="related">
+          <h2 id="related">Related</h2>
+          <ul class="related">
+            {outputs.map((o) => <li><Status status={o.data.status} draft={o.data.draft} /><br /><a href={link(`publications/#${o.id}`)}>{o.data.title}</a></li>)}
+            {notes.map((n) => <li>Note<br /><a href={link(`notes/${n.id}/`)}>{n.data.title}</a></li>)}
+          </ul>
+        </section>
+      )}
+    </div>
+  </article>
+  <nav class="wrap next" aria-label="Next project"><a href={link(`projects/${next.id}/`)}><span class="quiet">Next project</span><span class="n">{next.data.name}</span></a></nav>
+</Base>
+<style>
+  .head { padding-block: clamp(3rem, 7vw, 6rem) clamp(2.5rem, 5vw, 4.5rem); display: grid; gap: 2.25rem var(--gutter); }
+  h1 { max-width: 17ch; }
+  .intro { display: grid; gap: 1.1rem; align-content: start; }
+  .question { max-width: 36rem; }
+  .facts { border-top: 1px solid var(--line); align-self: start; }
+  .facts > div { display: grid; grid-template-columns: 5.5rem 1fr; gap: 1rem; padding-block: 0.75rem; border-bottom: 1px solid var(--line); font-size: 1rem; }
+  dt { color: var(--ash); }
+  .main-figure { padding-bottom: clamp(3.5rem, 8vw, 7rem); }
+  .part { display: grid; gap: 1.1rem var(--gutter); padding-block: clamp(2.25rem, 4.5vw, 4rem); border-top: 1px solid var(--line); }
+  .part h2 { font-size: var(--step-2); }
+  .prose { max-width: 41rem; }
+  .prose :global(> * + *) { margin-top: 1em; }
+  .prose :global(> :first-child) { margin-top: 0; }
+  .prose :global(ul) { padding-left: 1.15em; } .prose :global(li + li) { margin-top: 0.55em; } .prose :global(li::marker) { color: var(--line-strong); }
+  .prose :global(strong) { font-weight: 640; }
+  .extra { margin-top: 2rem; min-width: 0; }
+  .related { display: grid; gap: 1.1rem; max-width: 41rem; }
+  .next { padding-block: 0 var(--section); }
+  .next a { display: grid; gap: 0.35rem; padding-block: 2rem; border-top: 1px solid var(--line); text-decoration: none; }
+  .n { font: 420 var(--step-3)/1.06 var(--display); letter-spacing: -0.018em; }
+  @media (min-width: 60rem) {
+    .head { grid-template-columns: 7fr 5fr; } h1 { grid-column: 1 / -1; margin-bottom: 1rem; }
+    .part { grid-template-columns: 4fr 8fr; } .extra { grid-column: 2; }
+  }
+</style>

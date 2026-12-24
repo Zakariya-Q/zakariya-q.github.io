@@ -1,0 +1,42 @@
+# Every push is built and tested. The site only goes online when you run this workflow yourself
+# (Actions, Build and deploy, Run workflow), after turning on GitHub Pages with "GitHub Actions" as the source.
+# Each action is fixed to one exact version, so a changed tag can't change what runs here. Dependabot proposes updates.
+name: Build and deploy
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://zakariya-q.github.io' }}
+          BASE_PATH: ${{ vars.BASE_PATH || '/' }}
+      - run: npm test
+        if: ${{ !vars.BASE_PATH }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name == 'workflow_dispatch'
+        with: { path: dist }
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

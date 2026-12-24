@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { link } from '../data/site';
+---
+<Base title="Page not found" description="This page does not exist." noindex>
+  <PageHead title="No signal at this address" lead="The page may have moved, or the link may have a typing mistake.">
+    <p class="actions"><a class="button" href={link()}>Go to the home page</a><a class="button plain" href={link('projects/')}>See the projects</a></p>
+  </PageHead>
+</Base>

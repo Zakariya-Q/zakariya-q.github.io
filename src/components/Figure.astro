@@ -1,0 +1,30 @@
+---
+/** Frame for every figure: drawing, caption, and an optional table with the numbers behind it. */
+interface Props {
+  caption: string;
+  id?: string;
+  /** On wide screens, put the caption beside the drawing. For tall figures. */
+  beside?: boolean;
+}
+const { caption, id, beside } = Astro.props;
+---
+<figure class:list={["figure", { beside }]} id={id}>
+  <slot />
+  <figcaption>{caption}</figcaption>
+  {Astro.slots.has('table') && <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Table of the numbers in this figure"><slot name="table" /></div></details>}
+</figure>
+<style>
+  .figure { --measured: #4c9fcb; --field: #c8863d; }
+  figcaption { margin-top: 1rem; max-width: 40rem; font-size: 1rem; line-height: 1.5; color: var(--ash); }
+  @media (min-width: 60rem) { .beside { display: grid; grid-template-columns: 7fr 5fr; gap: var(--gutter); align-items: end; } }
+  details { margin-top: 0.5rem; }
+  summary { display: inline-block; cursor: pointer; padding-block: 0.6rem; font-size: 1rem; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.2em; }
+  summary:hover { color: var(--ice); }
+  .scroll { overflow-x: auto; }
+  .figure :global(table) { border-collapse: collapse; font-size: 1rem; min-width: min(100%, 34rem); }
+  .figure :global(:is(th, td)) { text-align: left; font-weight: 400; padding: 0.5rem 1.5rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .figure :global(thead th) { color: var(--ash); }
+  .figure :global(td.n) { font-family: var(--mono); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .figure :global(svg text) { font-family: var(--body); fill: var(--chalk); }
+  .figure :global(svg .dim) { fill: var(--ash); }
+</style>

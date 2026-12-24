@@ -1,0 +1,39 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import Status from '../../components/Status.astro';
+import { getNotes, getProjects, longDate, type Note } from '../../data/content';
+import { link, site } from '../../data/site';
+
+export const getStaticPaths = (async () => (await getNotes()).map((note) => ({ params: { slug: note.id }, props: { note } }))) satisfies GetStaticPaths;
+const { note } = Astro.props as { note: Note };
+const project = (await getProjects()).find((p) => p.id === note.data.project?.id);
+const html = (note.rendered?.html ?? '').replaceAll('href="/', `href="${link()}`);
+const schema = { '@type': 'Article', headline: note.data.title, description: note.data.summary, datePublished: note.data.date.toISOString().slice(0, 10), author: { '@type': 'Person', name: site.fullName, sameAs: site.orcid } };
+---
+<Base title={note.data.title} description={note.data.summary} schema={schema} type="article">
+  <article class="wrap">
+    <header>
+      <p class="data quiet"><time datetime={note.data.date.toISOString().slice(0, 10)}>{longDate(note.data.date)}</time></p>
+      <h1>{note.data.title}</h1>
+      <p class="lead">{note.data.summary}</p>
+      {note.data.draft && <Status status="Draft" draft />}
+    </header>
+    <div class="prose" set:html={html} />
+    <footer>
+      {project && <p>From the project <a href={link(`projects/${project.id}/`)}>{project.data.name}</a>.</p>}
+      <p><a href={link('notes/')}>All notes</a></p>
+    </footer>
+  </article>
+</Base>
+<style>
+  article { padding-block: clamp(3rem, 7vw, 6rem) var(--section); }
+  header { display: grid; gap: 1.4rem; margin-bottom: clamp(2.5rem, 5vw, 4.5rem); }
+  h1 { max-width: 16ch; }
+  .prose, footer { max-width: 41rem; }
+  .prose :global(> * + *) { margin-top: 1em; }
+  .prose :global(h2) { font-size: var(--step-2); margin-top: 1.7em; } .prose :global(h2 + *) { margin-top: 0.6em; }
+  .prose :global(ul) { padding-left: 1.15em; } .prose :global(li + li) { margin-top: 0.55em; } .prose :global(li::marker) { color: var(--line-strong); }
+  footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: grid; gap: 0.5rem; }
+  @media (min-width: 60rem) { .prose, footer { margin-left: calc((100% + var(--gutter)) * 4 / 12); } }
+</style>

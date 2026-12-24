@@ -1,0 +1,31 @@
+---
+import Figure from '../Figure.astro';
+import noise from '../../data/card-noise.json';
+
+const W = 720, H = 300, L = 44, B = 34, T = 12, top = 35, block = 1.024;
+const x = (i: number) => L + (i / (noise.bench.length - 1)) * (W - L - 8);
+const y = (v: number) => H - B - (v / top) * (H - B - T);
+const line = (values: number[]) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+const cut = x((noise.bench.length - 1) * (128 / 512));
+---
+<Figure caption="How noisy one sensor is at each moment of the 1.024-second save cycle, on a bench with no mound and inside a mound. The early rise appears in both, so it belongs to the logger. The study leaves out everything left of the dashed line. On the bench the noise runs on a little past it. The scale is in raw sensor counts.">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Two lines, bench and mound. Both are three to five times noisier in the first part of each save cycle.">
+    {[0, 10, 20, 30].map((v) => <><path d={`M${L} ${y(v)}H${W - 8}`} class="grid" /><text x={L - 10} y={y(v) + 5} text-anchor="end" class="dim">{v}</text></>)}
+    {[0, 0.25, 0.5, 0.75, 1].map((s) => <text x={x((s / block) * (noise.bench.length - 1))} y={H - 8} text-anchor={s === 0 ? 'start' : 'middle'} class="dim">{s}{s === 1 ? ' s' : ''}</text>)}
+    <path d={line(noise.mound)} class="mound" /><path d={line(noise.bench)} class="bench" />
+    <path d={`M${cut} ${T}V${H - B}`} class="cut" />
+    <text x={cut + 10} y={T + 14}>counting starts here, 0.26 s</text>
+  </svg>
+  <ul class="legend"><li class="b">Bench, no mound</li><li class="m">Inside mound M5</li></ul>
+</Figure>
+<style>
+  svg { width: 100%; height: auto; max-width: 52rem; }
+  text { font-size: 15px; }
+  @media (max-width: 40rem) { text { font-size: 25px; } }
+  path { fill: none; }
+  .grid { stroke: var(--line); } .cut { stroke: var(--ash); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .bench { stroke: var(--measured); stroke-width: 2.2; } .mound { stroke: var(--field); stroke-width: 2.2; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin-top: 0.75rem; font-size: 1rem; }
+  .legend li::before { content: ''; display: inline-block; width: 1.4rem; height: 3px; margin-right: 0.6rem; vertical-align: 0.28em; background: var(--measured); }
+  .legend .m::before { background: var(--field); }
+</style>

@@ -1,0 +1,24 @@
+---
+import Figure from '../Figure.astro';
+/** Made-up genotypes, matching the slot-swap and moved-missingness cases in the test suite. */
+const people = ['Person A', 'Person B', 'Person C'];
+const before = ['0|1', '1|1', '0|0'], after = ['1|0', '1|.', '1|0'];
+const what = ['Moved to the other slot', 'One call lost', 'New carrier'];
+---
+<Figure caption="Made-up genotypes for one variant in three people. Before and after both contain three copies of the variant, yet something has changed for everyone. A tool that only compares totals would report no change.">
+  <div class="scroll" tabindex="0" role="region" aria-label="Example genotypes">
+    <table class="slots">
+      <thead><tr><th scope="col"><span class="sr-only">Person</span></th><th scope="col">Before</th><th scope="col">After</th><th scope="col">What changed</th></tr></thead>
+      <tbody>{people.map((p, i) => <tr><th scope="row">{p}</th><td class="gt">{[...before[i]].map((c) => <span class:list={{ on: c === '1' }}>{c}</span>)}</td><td class="gt">{[...after[i]].map((c) => <span class:list={{ on: c === '1', lost: c === '.' }}>{c}</span>)}</td><td>{what[i]}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row">Copies of the variant</th><td class="gt total">3</td><td class="gt total">3</td><td>Totals match</td></tr></tfoot>
+    </table>
+  </div>
+</Figure>
+<style>
+  .scroll { overflow-x: auto; }
+  .slots { width: 100%; max-width: 56rem; }
+  .gt { font-family: var(--mono); font-size: var(--step-2) !important; line-height: 1.1; white-space: nowrap; }
+  .gt span { color: var(--line-strong); } .gt .on { color: var(--ice); } .gt .lost { color: var(--sand); }
+  .total { font-size: var(--step-1) !important; }
+  .slots :is(th, td) { vertical-align: middle !important; }
+</style>

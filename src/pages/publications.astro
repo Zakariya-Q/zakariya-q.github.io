@@ -1,0 +1,57 @@
+---
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Links from '../components/Links.astro';
+import Status from '../components/Status.astro';
+import { publicationStatus } from '../content.config';
+import { getPublications } from '../data/content';
+import { link } from '../data/site';
+
+const entries = await Promise.all((await getPublications()).map(async (entry) => ({ ...entry, Content: (await render(entry)).Content })));
+const headings: Partial<Record<(typeof publicationStatus)[number], string>> = { 'In revision': 'Manuscripts in revision', Dataset: 'Datasets', Preprint: 'Preprints', 'In preparation': 'In preparation' };
+const groups = publicationStatus.map((status) => ({ status, heading: headings[status] ?? `${status} papers`, items: entries.filter((e) => e.data.status === status) })).filter((g) => g.items.length);
+const schema = {
+  '@graph': entries.filter((e) => e.data.doi && !e.data.draft).map((e) => ({
+    '@type': e.data.status === 'Dataset' ? 'Dataset' : 'ScholarlyArticle', name: e.data.title, author: e.data.authors.map((name) => ({ '@type': 'Person', name })),
+    datePublished: String(e.data.year), identifier: `https://doi.org/${e.data.doi}`, description: `${e.data.title}. ${e.data.venue ?? ''}`.trim(),
+    ...(e.data.status === 'Dataset' ? { license: 'https://creativecommons.org/licenses/by/4.0/' } : {}),
+  })),
+};
+---
+<Base title="Publications" description="Manuscripts and datasets, each marked with its true status: published, accepted, in revision, preprint or dataset." schema={schema}>
+  <PageHead title="Publications" lead="Grouped by status, so nothing here looks more finished than it is." />
+  <div class="wrap end">
+    {groups.map((group) => (
+      <section aria-labelledby={`g-${group.status.replace(/\s/g, '-')}`}>
+        <h2 id={`g-${group.status.replace(/\s/g, '-')}`}>{group.heading}</h2>
+        <ol class="entries">
+          {group.items.map((e) => (
+            <li id={e.id}>
+              <h3>{e.data.title}</h3>
+              <p class="quiet">{e.data.authors.join(', ')}</p>
+              <p class="meta"><Status status={e.data.status} draft={e.data.draft} /><span class="data">{[e.data.venue, e.data.year].filter(Boolean).join(', ')}</span></p>
+              <div class="about"><e.Content /></div>
+              <p class="out">
+                {e.data.doi && <a href={`https://doi.org/${e.data.doi}`}>doi.org/{e.data.doi}</a>}
+                {e.data.project && <a href={link(`projects/${e.data.project.id}/`)}>About the project</a>}
+              </p>
+              {e.data.links.length > 0 && <Links links={e.data.links} />}
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</Base>
+<style>
+  .end { padding-bottom: var(--section); }
+  section { display: grid; gap: 1.5rem var(--gutter); padding-block: clamp(2.5rem, 5vw, 4.5rem); border-top: 1px solid var(--line); }
+  h2 { font-size: var(--step-2); }
+  .entries { display: grid; gap: 3.5rem; }
+  li { display: grid; gap: 0.8rem; max-width: 46rem; scroll-margin-top: 2rem; }
+  h3 { font-size: var(--step-2); line-height: 1.2; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; } .meta .data { font-size: 0.9375rem; }
+  .out { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; } .out a { padding-block: 0.25rem; overflow-wrap: anywhere; }
+  @media (min-width: 60rem) { section { grid-template-columns: 4fr 8fr; } }
+</style>

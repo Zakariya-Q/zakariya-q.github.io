@@ -1,0 +1,31 @@
+---
+import type { Project } from '../data/content';
+import { link } from '../data/site';
+import Glyph from './Glyph.astro';
+import Status from './Status.astro';
+interface Props { projects: Project[]; level?: 'h2' | 'h3' }
+const { projects, level: Heading = 'h2' } = Astro.props;
+---
+<ul class="list">
+  {projects.map(({ id, data }) => (
+    <li>
+      <div>
+        <Heading class="name"><a href={link(`projects/${id}/`)}>{data.name}</a></Heading>
+        <p class="state"><Status status={data.status} draft={data.draft} /></p>
+      </div>
+      <p class="summary">{data.summary}</p>
+      <Glyph name={data.figure} />
+    </li>
+  ))}
+</ul>
+<style>
+  .list { border-top: 1px solid var(--line); }
+  li { position: relative; display: grid; gap: 1.1rem var(--gutter); padding-block: clamp(1.9rem, 3vw, 2.6rem); border-bottom: 1px solid var(--line); }
+  .name { font-size: var(--step-2); line-height: 1.14; }
+  .state { margin-top: 0.7rem; }
+  a { text-decoration: none; }
+  a::after { content: ''; position: absolute; inset: 0; }
+  li:hover a { color: var(--ice); text-decoration: underline; text-decoration-thickness: 1px; }
+  .summary { max-width: 34rem; color: var(--ash); }
+  @media (min-width: 60rem) { li { grid-template-columns: 5fr 4.5fr 3.5fr; align-items: center; } }
+</style>

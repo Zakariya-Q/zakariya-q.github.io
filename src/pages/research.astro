@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactBand from '../components/ContactBand.astro';
+import PageHead from '../components/PageHead.astro';
+import { getProjects } from '../data/content';
+import { researchAreas } from '../data/research';
+import { link } from '../data/site';
+const projects = await getProjects();
+---
+<Base title="Research" description="Research areas: biological systems, environmental sensing, scientific machine learning, computational biology and reproducible benchmarks.">
+  <PageHead title="Research" lead="I work where biology meets measurement. Most of my questions start with an animal or a stream, and most of my time goes into finding out whether the instrument or the model can be trusted." />
+  <div class="wrap end">
+    {researchAreas.map((area) => (
+      <section id={area.id} aria-labelledby={`${area.id}-title`}>
+        <h2 id={`${area.id}-title`}>{area.title}</h2>
+        <div class="flow">
+          <p>{area.text}</p>
+          <p><strong>Open question.</strong> {area.open}</p>
+          <p class="quiet">Projects: {projects.filter((p) => p.data.areas.includes(area.id)).map((p, i, all) => <><a href={link(`projects/${p.id}/`)}>{p.data.name}</a>{i < all.length - 1 ? ', ' : ''}</>)}</p>
+        </div>
+      </section>
+    ))}
+  </div>
+  <ContactBand />
+</Base>
+<style>
+  .end { padding-bottom: var(--section); }
+  section[id] { display: grid; gap: 1.25rem var(--gutter); padding-block: clamp(2.5rem, 5vw, 4.5rem); border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+  h2 { max-width: 14ch; } .flow { max-width: 40rem; } strong { font-weight: 640; }
+  @media (min-width: 60rem) { section[id] { grid-template-columns: 6fr 6fr; } }
+</style>

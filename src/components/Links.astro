@@ -1,0 +1,12 @@
+---
+interface Props { links: { label: string; url: string; public: boolean }[] }
+const { links } = Astro.props;
+---
+<ul class="links">
+  {links.map((l) => <li>{l.public ? <a href={l.url}>{l.label}</a> : <span>{l.label} <span class="quiet">(not public yet)</span></span>}</li>)}
+</ul>
+<style>
+  .links { display: grid; gap: 0.15rem; }
+  a { display: inline-block; padding-block: 0.2rem; }
+  span { display: inline-block; padding-block: 0.2rem; } span span { padding: 0; }
+</style>

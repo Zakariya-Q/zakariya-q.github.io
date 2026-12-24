@@ -1,0 +1,63 @@
+---
+import { link, navigation, site } from '../data/site';
+interface Props { overHero?: boolean }
+const { overHero } = Astro.props;
+const here = Astro.url.pathname;
+const current = (path: string) => (here === link(path) ? 'page' : here.startsWith(link(path)) ? 'true' : undefined);
+---
+<header class:list={['site-header', { over: overHero }]}>
+  <div class="wrap bar">
+    <a class="home" href={link()} aria-label={`${site.name}, home`}>{site.name}</a>
+    <button class="toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Main">
+      <ul class="links">
+        {navigation.map((item) => <li><a href={link(item.path)} aria-current={current(item.path)}>{item.label}</a></li>)}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.site-header .toggle')!;
+  const nav = document.getElementById('site-nav')!;
+  const set = (open: boolean) => {
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? 'Close' : 'Menu';
+    nav.classList.toggle('open', open);
+    document.documentElement.classList.toggle('menu-open', open);
+  };
+  button.addEventListener('click', () => set(button.getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); button.focus(); } });
+  matchMedia('(min-width: 60rem)').addEventListener('change', () => set(false));
+  nav.addEventListener('focusout', (e) => { const to = e.relatedTarget as Node | null; if (nav.classList.contains('open') && to && !nav.contains(to) && to !== button) set(false); });
+</script>
+
+<style>
+  .site-header { position: relative; z-index: 20; view-transition-name: header; }
+  .over { position: absolute; inset: 0 0 auto; }
+  .over .bar { width: 100%; }
+  .bar { display: flex; align-items: center; justify-content: space-between; min-height: 5rem; }
+  .home { font: 480 1.4rem/1 var(--display); letter-spacing: -0.02em; text-decoration: none; padding-block: 0.75rem; }
+  .links { display: flex; gap: clamp(1rem, 2vw, 2rem); }
+  .links a { display: block; padding-block: 0.75rem; font-size: 1rem; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .links a[aria-current] { text-decoration: underline; text-decoration-color: var(--ice); text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
+  .toggle { display: none; }
+  @media (max-width: 59.99rem) {
+    .toggle { display: block; position: relative; z-index: 2; min-height: 2.75rem; padding: 0.4rem 1.1rem; border-radius: 1.4rem; background: var(--night); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .home { position: relative; z-index: 2; }
+    nav { position: fixed; inset: 0; z-index: 1; display: none; overflow-y: auto; background: var(--night); padding: 6.5rem var(--gutter) 2rem; }
+    nav.open { display: block; }
+    .links { flex-direction: column; gap: 0; }
+    .links a { font: 420 2rem/1.2 var(--display); padding-block: 0.6rem; }
+    :global(.menu-open) { overflow: hidden; }
+  }
+  /* The menu still works if scripts are off. */
+  @media (max-width: 59.99rem) and (scripting: none) {
+    .toggle { display: none; }
+    .bar { flex-wrap: wrap; }
+    nav { display: block; position: static; padding: 0 0 1rem; width: 100%; background: none; }
+    .links { flex-flow: row wrap; gap: 0 1.25rem; }
+    .links a { font: inherit; }
+  }
+</style>

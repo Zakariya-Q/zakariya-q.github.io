@@ -1,0 +1,124 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactBand from '../components/ContactBand.astro';
+import Hero from '../components/Hero.astro';
+import ProjectList from '../components/ProjectList.astro';
+import Status from '../components/Status.astro';
+import Stations from '../components/figures/Stations.astro';
+import Trace from '../components/figures/Trace.astro';
+import { getNotes, getProjects, getPublications } from '../data/content';
+import { researchAreas } from '../data/research';
+import { link, site } from '../data/site';
+
+const [projects, publications, notes] = await Promise.all([getProjects(), getPublications(), getNotes()]);
+const find = (id: string) => projects.find((p) => p.id === id)!;
+const termite = find('termite-vibration'), oxygen = find('stream-oxygen');
+const others = projects.filter((p) => p !== termite && p !== oxygen);
+const person = {
+  '@type': 'ProfilePage',
+  mainEntity: {
+    '@type': 'Person', name: site.fullName, alternateName: [site.name, 'Syed Mohammed Zakariya Ali Khan', 'Zakariya Khan'], description: site.summary,
+    url: new URL(link(), Astro.site).href, email: `mailto:${site.email}`, sameAs: [site.github, site.orcid, site.linkedin, site.scholar].filter(Boolean),
+    knowsAbout: researchAreas.map((a) => a.title), homeLocation: { '@type': 'Place', name: site.location },
+  },
+};
+---
+<Base overHero schema={person} type="profile">
+  <Hero />
+
+  <section class="wrap section split" aria-labelledby="intro">
+    <h2 id="intro">I build instruments and tests for questions about living things.</h2>
+    <div>
+      <p class="lead">{site.summary}</p>
+      <dl class="glance">
+        <div><dt>What I study</dt><dd>How termites repair their mounds, and how well models predict water quality in places no one has measured.</dd></div>
+        <div><dt>What I build</dt><dd>Field loggers, data pipelines and benchmarks, along with the checks that catch a wrong result.</dd></div>
+        <div><dt>Evidence</dt><dd><a href="https://doi.org/10.5281/zenodo.25492972">28.5 hours of open field recordings</a>, a <a href={link('projects/hwin-bench/')}>water-quality benchmark</a>, and a <a href={link('notes/withdrawn-result/')}>result I withdrew</a>.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="termite">
+    <div class="wrap split feature">
+      <h2 id="termite"><a href={link(`projects/${termite.id}/`)}>{termite.data.title}</a></h2>
+      <div class="flow measure">
+        <p>{termite.data.summary}</p>
+        <p class="quiet">{termite.data.statusNote}</p>
+      </div>
+    </div>
+    <div class="wrap wide"><Trace bleed /></div>
+  </section>
+
+  <section class="wrap section map" aria-labelledby="oxygen">
+    <div class="flow words">
+      <h2 id="oxygen"><a href={link(`projects/${oxygen.id}/`)}>{oxygen.data.title}</a></h2>
+      <p>Tested on random rows, the best model is off by 0.84 mg/L. Tested on states it has never seen, the same model is off by 1.46.</p>
+      <p class="quiet">{oxygen.data.summary}</p>
+    </div>
+    <Stations beside={false} />
+  </section>
+
+  <section class="wrap section" aria-labelledby="others">
+    <h2 id="others" class="gap">Other projects</h2>
+    <ProjectList projects={others} level="h3" />
+  </section>
+
+  <section class="wrap section split" aria-labelledby="areas">
+    <div class="flow measure">
+      <h2 id="areas">Five areas, one habit</h2>
+      <p>The subjects vary. In each of them I try to find out how a result could be wrong before I believe it.</p>
+      <p><a href={link('research/')}>Read about the research</a></p>
+    </div>
+    <ul class="areas">
+      {researchAreas.map((a) => <li><a href={link(`research/#${a.id}`)}>{a.title}</a></li>)}
+    </ul>
+  </section>
+
+  <section class="wrap section pair">
+    <div>
+      <h2>Outputs</h2>
+      <ul class="rows">
+        {publications.filter((p) => !p.data.draft).map((p) => (
+          <li>
+            <p><Status status={p.data.status} /></p>
+            <p class="t">{p.data.doi ? <a href={`https://doi.org/${p.data.doi}`}>{p.data.title}</a> : p.data.title}</p>
+          </li>
+        ))}
+      </ul>
+      <p><a href={link('publications/')}>All publications and datasets</a></p>
+    </div>
+    <div>
+      <h2>Notes</h2>
+      <ul class="rows">
+        {notes.slice(0, 3).map((n) => (
+          <li><p class="t"><a href={link(`notes/${n.id}/`)}>{n.data.title}</a></p><p class="quiet">{n.data.summary}</p></li>
+        ))}
+      </ul>
+      <p><a href={link('notes/')}>All notes</a></p>
+    </div>
+  </section>
+
+  <ContactBand />
+</Base>
+<style>
+  .glance { margin-top: 2.75rem; border-top: 1px solid var(--line); max-width: 46rem; }
+  .glance div { display: grid; gap: 0.2rem 2rem; padding-block: 1.1rem; border-bottom: 1px solid var(--line); }
+  dt { color: var(--ash); }
+  h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .feature { align-items: end; margin-bottom: clamp(2.5rem, 5vw, 4.5rem); }
+  .map { display: grid; gap: 3rem var(--gutter); }
+  .words p { max-width: 26rem; }
+  .gap { margin-bottom: 2.5rem; }
+  .areas li { border-bottom: 1px solid var(--line); } .areas li:first-child { border-top: 1px solid var(--line); }
+  .areas a { display: block; padding-block: 0.95rem; font: 420 var(--step-2)/1.2 var(--display); text-decoration: none; }
+  .areas a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .pair { display: grid; gap: 4rem var(--gutter); }
+  .rows { margin-block: 2rem 1.25rem; border-top: 1px solid var(--line); }
+  .rows li { padding-block: 1.25rem; border-bottom: 1px solid var(--line); display: grid; gap: 0.35rem; }
+  .t { font: 440 var(--step-1)/1.3 var(--display); }
+  @media (min-width: 40rem) { .glance div { grid-template-columns: 9rem 1fr; } }
+  @media (min-width: 60rem) {
+    .map { grid-template-columns: 5fr 7fr; } .words { align-self: center; }
+    .pair { grid-template-columns: 1fr 1fr; }
+  }
+</style>
