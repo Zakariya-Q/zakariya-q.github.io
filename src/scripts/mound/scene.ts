@@ -11,6 +11,8 @@ export interface SceneOptions {
   small: boolean;
   /** 0 at the top of the page, 1 at the end of the route. */
   progress: () => number;
+  /** Told about movement along the route, and about taps on the mound with their side and height. */
+  hear?: { move(place: number): void; tap(side: number, height: number): void };
   onReady?: () => void;
   onFail?: (reason: string) => void;
 }
@@ -214,7 +216,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
       if (plan > 0) { common(line, view); gl.uniform3fv(line.at('uCentre'), mound.pen); gl.uniform1f(line.at('uTurn'), clock * 0.25); gl.uniform1f(line.at('uStrengthL'), plan); gl.bindVertexArray(lineArray); gl.drawArrays(gl.LINES, 0, lineCount); }
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
-    gl.bindVertexArray(null); if (place < 2) drawTraces();
+    gl.bindVertexArray(null); if (place < 2) drawTraces(); options.hear?.move(place);
   }
 
   function drawTraces() {
@@ -272,7 +274,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
 
   const stop = new AbortController(), { signal } = stop, host = canvas.closest<HTMLElement>('[data-hero]') ?? canvas;
   host.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const box = canvas.getBoundingClientRect(); pointer.x = clamp(((e.clientX - box.left) / box.width) * 2 - 1, -1, 1); pointer.y = clamp(1 - ((e.clientY - box.top) / box.height) * 2, -1, 1); }, { passive: true, signal });
-  canvas.addEventListener('click', (e) => { if (!motion || place > 3) return; const at = hit(e.clientX, e.clientY); if (at) { addTap(at, 1); lastTouched = clock; } }, { signal });
+  canvas.addEventListener('click', (e) => { if (!motion || place > 3) return; const at = hit(e.clientX, e.clientY); if (at) { addTap(at, 1); lastTouched = clock; options.hear?.tap(at[0], at[1]); } }, { signal });
   addEventListener('resize', redraw, { passive: true, signal }); addEventListener('scroll', () => { if (!motion) redraw(); }, { passive: true, signal });
   document.addEventListener('visibilitychange', () => { lastTime = performance.now(); schedule(); }, { signal });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); visible = false; options.onFail?.('The graphics context was lost'); }, { signal });
@@ -283,7 +285,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
   return {
     stops: journey.stops, last, screens: journey.screens, redraw, extend,
     setMotion(on) { motion = on; lastTime = performance.now(); if (on) schedule(); },
-    tapDefault() { if (!motion) return; addTap([-0.22, 1.02, 0.36], 1); lastTouched = clock; schedule(); },
+    tapDefault() { if (!motion) return; addTap([-0.22, 1.02, 0.36], 1); lastTouched = clock; options.hear?.tap(-0.22, 1.02); schedule(); },
     dispose() { stop.abort(); watcher.disconnect(); cancelAnimationFrame(raf); visible = false; clean.forEach((f) => f()); },
   };
 }

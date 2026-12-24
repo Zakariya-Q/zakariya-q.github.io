@@ -70,7 +70,7 @@ src/components/     page parts, with one file for each figure in figures/
 mound/              the C++ program that builds the mound
 public/mound/       the files it makes, which the browser loads
 src/scripts/mound/  draws the mound and moves the camera through it
-public/sound/       one recording of a stream, loaded only when someone turns sound on ("stream2.wav" by gluckose on Freesound, public domain, CC0)
+public/sound/       a soft pad and two effects, all ready-made and public domain (CC0), loaded only when someone turns sound on; sources are in src/scripts/mound/sound.ts
 src/scripts/hero.ts buttons, scrolling, pinching, sound and the still-image fallback
 scripts/stills.mjs  photographs the scene for the still images and social card (npm run stills)
 tests/site.mjs      browser tests

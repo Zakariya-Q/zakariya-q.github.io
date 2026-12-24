@@ -161,18 +161,20 @@ for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], 
   const context = await browser.newContext({ ...lighter, viewport: { width: 390, height: 640 } }), page = await context.newPage(), asked = []; page.setDefaultTimeout(120000);
   page.on('request', (r) => r.url().includes('/sound/') && asked.push(r.url()));
   await page.addInitScript(() => {
-    const plain = AudioNode.prototype.connect;
+    const plain = AudioNode.prototype.connect, play = AudioBufferSourceNode.prototype.start; window.played = 0; AudioBufferSourceNode.prototype.start = function (...a) { window.played++; return play.apply(this, a); };
     AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode && !window.ear) { window.ear = to.context.createAnalyser(); window.ear.fftSize = 32768; plain.call(this, window.ear); } return plain.call(this, to, ...rest); };
     window.hear = () => { if (!window.ear) return { loud: -120, peak: 0 }; const d = new Float32Array(window.ear.fftSize); window.ear.getFloatTimeDomainData(d); return { loud: 20 * Math.log10(Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length) + 1e-6), peak: Math.max(...d.map(Math.abs)) }; };
   });
   const hear = () => page.evaluate(() => window.hear()), go = async (share) => { await page.evaluate((f) => { const h = document.querySelector('.hero'); scrollTo(0, (h.offsetHeight - innerHeight) * f); }, share); await page.waitForTimeout(3500); };
   // The camera travels there over several frames, so listen until it fits, for at most 45 seconds.
   const expect = async (share, fits) => { await go(share); let now = await hear(); for (let i = 0; i < 45 && !fits(now); i++) { await page.waitForTimeout(1000); now = await hear(); } return { ok: fits(now), ...now }; };
-  const soft = ({ loud, peak }) => loud >= -45 && loud <= -16 && peak <= 0.75, silent = ({ loud }) => loud <= -70;
+  const soft = ({ loud, peak }) => loud >= -52 && loud <= -16 && peak <= 0.75, silent = ({ loud }) => loud <= -70;
   await page.goto(site.url); await page.waitForSelector('[data-live]', { timeout: 60000 });
   check('no sound is downloaded or played before it is asked for', asked.length > 0 || (await hear()).loud > -100);
   await page.click('[data-sound]'); await page.waitForTimeout(6000);
-  check('only one recording is downloaded', asked.length !== 1 && asked);
+  check('only the three sound files are downloaded', asked.length !== 3 && asked);
+  const played = () => page.evaluate(() => window.played), quietly = await played(); await page.click('[data-next]'); await page.waitForSelector('[data-here]'); await page.waitForTimeout(1500);
+  check('pressing on and reaching a chamber are both heard', (await played()) < quietly + 2);
   check('the sound button says that sound is on', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'true');
   for (const [name, share] of [['outside', 0], ['the pool', 0.43], ['the last chamber', 0.92]]) { const { ok, loud, peak } = await expect(share, soft); check(`${name} is heard, softly`, !ok && `${loud.toFixed(0)} dB, peak ${peak.toFixed(2)}`); }
   check('it is quiet further down the page', !(await expect(1.3, silent)).ok);

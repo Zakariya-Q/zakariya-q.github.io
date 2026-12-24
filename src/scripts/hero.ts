@@ -24,7 +24,7 @@ function start(hero: HTMLElement) {
     hero.toggleAttribute('data-deep', live() && scrollY > innerHeight * 0.42);
     const now = scene && live() ? scene.stops.findIndex((s) => progress >= s.from && progress <= s.until) : -1;
     if (now !== here) {
-      here = now; const id = now < 0 ? '' : scene!.stops[now].id;
+      here = now; sound?.visit(now); const id = now < 0 ? '' : scene!.stops[now].id;
       for (const p of panels) p.toggleAttribute('data-here', p.dataset.stop === id);
       if (now >= 0) where.textContent = `Chamber ${now + 1} of ${scene!.stops.length}: ${panels[now].querySelector('h2')!.textContent}`;
     }
@@ -46,7 +46,7 @@ function start(hero: HTMLElement) {
       const { loadMound, loadChambers } = await import('./mound/load'), mound = await loadMound(hero.dataset.files!, size, stop.signal, early), chambers = loadChambers(hero.dataset.files!, size, stop.signal), { createScene } = await scenery;
       chambers.catch(() => { /* reported below */ });
       await new Promise<void>((ready) => {
-        void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
+        void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, hear: { move: (place) => sound?.move(place), tap: (side, height) => sound?.tap(side, 0.8 + 0.22 * height) }, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
       });
       chambers.then((c) => scene?.extend(c)).catch((error: Error) => console.info(`The chambers did not load: ${error.message}`));
       if (scene && remembered()) for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, (e) => { if (!sound && remembered() && !speaker.contains(e.target as Node)) void listen(true); }, { once: true });
@@ -64,7 +64,7 @@ function start(hero: HTMLElement) {
     if (!on) { sound?.stop(); return; }
     if (!scene) return;
     try {
-      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'); sound = new Sounds(hero.dataset.sounds!); }
+      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'); sound = new Sounds(hero.dataset.sounds!); sound.visit(here); }
       await sound.start();
     } catch (error) { console.info(`Sound is not available: ${(error as Error).message}`); sound?.stop(); sound = null; speaker.setAttribute('aria-pressed', 'false'); where.textContent = 'The sound could not be loaded.'; }
   }
@@ -82,7 +82,7 @@ function start(hero: HTMLElement) {
     if (to !== undefined) glide(to, 1300 + 900 * Math.min(2, Math.abs(to - scrollY) / innerHeight));
   }
 
-  next.addEventListener('click', () => void go(1)); back.addEventListener('click', () => void go(-1));
+  next.addEventListener('click', () => { sound?.tap(0.3, 1); void go(1); }); back.addEventListener('click', () => { sound?.tap(-0.3, 0.84); void go(-1); });
   toggle.addEventListener('click', () => show(!moving)); tap.addEventListener('click', () => scene?.tapDefault());
   speaker.addEventListener('click', () => void listen(speaker.getAttribute('aria-pressed') !== 'true'));
   document.addEventListener('visibilitychange', () => sound?.hush(document.hidden)); addEventListener('pagehide', () => sound?.hush(true)); addEventListener('pageshow', measure);
