@@ -42,8 +42,9 @@ function start(hero: HTMLElement) {
   async function load() {
     try {
       const small = matchMedia('(max-width: 760px)').matches || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4, stop = new AbortController();
-      const size = small && !posing ? 'small' : 'large', early = fetch(`${hero.dataset.files}mound-${size}.bin`), scenery = import('./mound/scene'); for (const p of [early, scenery]) p.catch(() => { /* handled where it is awaited */ });
-      const { loadMound, loadChambers } = await import('./mound/load'), mound = await loadMound(hero.dataset.files!, size, stop.signal, early), chambers = loadChambers(hero.dataset.files!, size, stop.signal), { createScene } = await scenery;
+      const size = small && !posing ? 'small' : 'large', model = fetch(`${hero.dataset.files}mound-${size}.bin`), scenery = import('./mound/scene'); for (const p of [model, scenery]) p.catch(() => { /* handled where it is awaited */ });
+      const { loadMound, loadChambers } = await import('./mound/load'), mound = await loadMound(hero.dataset.files!, size, stop.signal, model); if (!saving) fetchSound('pad');
+      const chambers = loadChambers(hero.dataset.files!, size, stop.signal), { createScene } = await scenery;
       chambers.catch(() => { /* reported below */ });
       await new Promise<void>((ready) => {
         void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, hear: { move: (place) => sound?.move(place), tap: (side, height) => sound?.tap(side, 0.8 + 0.22 * height) }, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
@@ -56,15 +57,21 @@ function start(hero: HTMLElement) {
   /** Makes room for the journey. Only done at the top of the page, so nothing the reader is looking at moves. */
   function open() { if (scene && !posing && !live()) { hero.setAttribute('data-live', ''); measure(); } }
 
+  // The sound is fetched when the page opens, so that the button answers at once. The music is as large as the mound, so on a slow line
+  // it would hold the mound back: it starts the moment the outside of the mound has arrived, or at once if someone presses Sound.
+  const early = new Map<string, Promise<ArrayBuffer | null>>(), saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  const fetchSound = (...names: string[]) => { for (const name of names) if (!sound && !early.has(name)) early.set(name, fetch(`${hero.dataset.sounds}${name}.mp3`, { priority: 'low' }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)); };
+  if (!saving) fetchSound('tap', 'arrive');
   // Sound starts only from a click. Within one visit the choice is remembered, so it comes back after opening a project.
   const remember = (on: boolean) => { try { sessionStorage.setItem('mound-sound', on ? 'on' : 'off'); } catch { /* storage may be blocked */ } };
   const remembered = () => { try { return sessionStorage.getItem('mound-sound') === 'on'; } catch { return false; } };
   async function listen(on: boolean) {
     speaker.setAttribute('aria-pressed', String(on)); remember(on);
     if (!on) { sound?.stop(); return; }
+    fetchSound('pad', 'tap', 'arrive');
     if (!scene) return;
     try {
-      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'); sound = new Sounds(hero.dataset.sounds!); sound.visit(here); }
+      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'); sound = new Sounds(hero.dataset.sounds!, early); sound.visit(here); }
       await sound.start();
     } catch (error) { console.info(`Sound is not available: ${(error as Error).message}`); sound?.stop(); sound = null; speaker.setAttribute('aria-pressed', 'false'); where.textContent = 'The sound could not be loaded.'; }
   }
@@ -101,7 +108,7 @@ function start(hero: HTMLElement) {
   guide.hidden = false; measure();
   // Someone who saves data, or is on a very slow connection, gets the mound only when they ask to go in.
   const link = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if ((calm.matches || link?.saveData || /2g/.test(link?.effectiveType ?? '')) && !posing) return;
+  if ((calm.matches || link?.saveData || /2g/.test(link?.effectiveType ?? '')) && !posing) { if (!saving) fetchSound('pad'); return; }
   // Windows shorter than the opening itself (phones held sideways) keep the still page until someone asks to go in.
   // One pixel of slack: with display scaling the opening can be 768.5 high, which one side rounds up and the other down.
   const begin = async () => { await (loading ??= load()); if (scrollY < 40 && !location.hash && innerHeight >= stage.offsetHeight - 1) open(); };

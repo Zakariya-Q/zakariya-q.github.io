@@ -170,9 +170,9 @@ for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], 
   const expect = async (share, fits) => { await go(share); let now = await hear(); for (let i = 0; i < 45 && !fits(now); i++) { await page.waitForTimeout(1000); now = await hear(); } return { ok: fits(now), ...now }; };
   const soft = ({ loud, peak }) => loud >= -52 && loud <= -16 && peak <= 0.75, silent = ({ loud }) => loud <= -70;
   await page.goto(site.url); await page.waitForSelector('[data-live]', { timeout: 60000 });
-  check('no sound is downloaded or played before it is asked for', asked.length > 0 || (await hear()).loud > -100);
+  check('the sound is downloaded when the page opens', asked.length !== 3 && asked); check('nothing plays before it is asked for', (await hear()).loud > -100);
   await page.click('[data-sound]'); await page.waitForTimeout(6000);
-  check('only the three sound files are downloaded', asked.length !== 3 && asked);
+  check('pressing the button downloads nothing again', asked.length !== 3 && asked);
   const played = () => page.evaluate(() => window.played), quietly = await played(); await page.click('[data-next]'); await page.waitForSelector('[data-here]'); await page.waitForTimeout(1500);
   check('pressing on and reaching a chamber are both heard', (await played()) < quietly + 2);
   check('the sound button says that sound is on', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'true');

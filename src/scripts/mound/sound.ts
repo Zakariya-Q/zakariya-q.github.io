@@ -1,5 +1,5 @@
 /**
- * A soft synth pad that answers to the visitor, and two quiet effects. Nothing is downloaded or played until `start` is called from a click.
+ * A soft synth pad that answers to the visitor, and two quiet effects. The page downloads the files when it opens, and nothing plays until `start` is called from a click.
  * All three are ready-made and public domain (CC0):
  *   pad.mp3     "Another space background track" (Observing the Star) by yd, https://opengameart.org/node/15560
  *   tap.mp3     "Soft UI Tap", SoundKit by Soundza, https://github.com/soundza/soundkit
@@ -25,7 +25,8 @@ export class Soundscape {
   private place = -1;
   private at = 0;
 
-  constructor(private folder: string) {}
+  /** `early` holds downloads that the page has already started. One that failed is tried again here. */
+  constructor(private folder: string, private early: Map<string, Promise<ArrayBuffer | null>>) {}
 
   async start() {
     this.on = true; clearTimeout(this.rest);
@@ -34,7 +35,7 @@ export class Soundscape {
     this.master = context.createGain(); this.master.gain.value = 0; this.master.connect(context.destination);
     this.level = context.createGain(); this.tone = context.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.Q.value = 0.3; this.tone.connect(this.level).connect(this.master);
     this.tone.frequency.value = MOODS[this.mood][0]; this.level.gain.value = MOODS[this.mood][1]; await context.resume();
-    const load = async (name: string) => { const r = await fetch(`${this.folder}${name}.mp3`); if (!r.ok) throw new Error(`${name} did not load (${r.status})`); return context.decodeAudioData(await r.arrayBuffer()); };
+    const load = async (name: string) => { const ready = await this.early.get(name); this.early.delete(name); if (ready) return context.decodeAudioData(ready); const r = await fetch(`${this.folder}${name}.mp3`); if (!r.ok) throw new Error(`${name} did not load (${r.status})`); return context.decodeAudioData(await r.arrayBuffer()); };
     const [pad, tap, arrive] = await Promise.all(['pad', 'tap', 'arrive'].map(load)); this.effects.set('tap', tap).set('arrive', arrive);
     // The piece begins and ends in silence, so it can simply repeat. The first few seconds are skipped to be heard at once.
     const source = context.createBufferSource(); source.buffer = pad; source.loop = true; source.connect(this.tone); source.start(0, 4); this.fade();
