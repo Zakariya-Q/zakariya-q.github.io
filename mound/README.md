@@ -21,22 +21,6 @@ You need `g++` or `clang++` with C++20, and `ffmpeg`.
 
 The mound's form follows the real animal's. The route inside is invented for this site, and it is not a survey of a nest.
 
-## Sound
-
-`sound/sound.cpp` makes every sound from arithmetic, with no recordings. `npm run sound` rebuilds them in about ten seconds.
-
-| File | Where | What |
-|---|---|---|
-| `evening` | Outside | Wind in dry grass. It is muffled as you go in |
-| `tunnel` | Everywhere inside | A low hush and a faint patter of feet |
-| `water` | Pool | A thin trickle. Each drip matches a ripple you can see |
-| `shafts` | Five shafts | Air moving slowly past five openings |
-| `cues` | | Drips, and the knock for a tap |
-
-Nothing holds a note. Earlier versions had chimes and tones, and they were tiring to listen to.
-
-The page is silent until someone presses Sound. `src/scripts/mound/sound.ts` mixes the sounds by where the camera is. To change which chamber has which sound, edit `chamberSounds` in `src/data/journey.ts`.
-
 ## Add a chamber for a new project
 
 1. In `shape.hpp`, add a point to `route` and an entry to `chambers`.

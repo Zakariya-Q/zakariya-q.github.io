@@ -1,4 +1,3 @@
-import { chamberSounds } from '../data/journey';
 import type { SceneHandle } from './mound/scene';
 import type { Soundscape } from './mound/sound';
 
@@ -47,7 +46,7 @@ function start(hero: HTMLElement) {
       const { loadMound, loadChambers } = await import('./mound/load'), mound = await loadMound(hero.dataset.files!, size, stop.signal, early), chambers = loadChambers(hero.dataset.files!, size, stop.signal), { createScene } = await scenery;
       chambers.catch(() => { /* reported below */ });
       await new Promise<void>((ready) => {
-        void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, hear: { move: (place) => sound?.move(place), drip: (side, near) => sound?.drip(side, near), knock: () => sound?.knock() }, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
+        void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
       });
       chambers.then((c) => scene?.extend(c)).catch((error: Error) => console.info(`The chambers did not load: ${error.message}`));
       if (scene && remembered()) for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, (e) => { if (!sound && remembered() && !speaker.contains(e.target as Node)) void listen(true); }, { once: true });
@@ -65,7 +64,7 @@ function start(hero: HTMLElement) {
     if (!on) { sound?.stop(); return; }
     if (!scene) return;
     try {
-      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'), rooms = scene.stops.flatMap((s) => (s.id in chamberSounds ? [{ key: s.key, bed: chamberSounds[s.id as keyof typeof chamberSounds] }] : [])); sound = new Sounds(hero.dataset.sounds!, rooms, scene.last); scene.redraw(); }
+      if (!sound) { const { Soundscape: Sounds } = await import('./mound/sound'); sound = new Sounds(hero.dataset.sounds!); }
       await sound.start();
     } catch (error) { console.info(`Sound is not available: ${(error as Error).message}`); sound?.stop(); sound = null; speaker.setAttribute('aria-pressed', 'false'); where.textContent = 'The sound could not be loaded.'; }
   }

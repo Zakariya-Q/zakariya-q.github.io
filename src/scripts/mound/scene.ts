@@ -11,8 +11,6 @@ export interface SceneOptions {
   small: boolean;
   /** 0 at the top of the page, 1 at the end of the route. */
   progress: () => number;
-  /** Told what there is to hear: the camera's place on its route, drops falling on water, and taps. */
-  hear?: { move(place: number): void; drip(side: number, near: number): void; knock(): void };
   onReady?: () => void;
   onFail?: (reason: string) => void;
 }
@@ -176,8 +174,8 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
 
   /** Lets a drop fall on the pool now and then. */
   function rain() {
-    if (!motion || clock < rippleAt) return; const angle = Math.random() * 6.283, far = Math.sqrt(Math.random()) * 0.15, at: Vec3 = [mound.water[0] + Math.cos(angle) * far, mound.water[1], mound.water[2] + Math.sin(angle) * far], to = subtract(at, view.eye);
-    ripples.set([at[0], at[2], clock], nextRipple * 3); nextRipple = (nextRipple + 1) % 4; rippleAt = clock + 1.5 + Math.random() * 2.4; options.hear?.drip(dot(unit(to), view.right), clamp(1.25 - Math.hypot(...to) * 1.3, 0.2, 1));
+    if (!motion || clock < rippleAt) return; const angle = Math.random() * 6.283, far = Math.sqrt(Math.random()) * 0.15, at: Vec3 = [mound.water[0] + Math.cos(angle) * far, mound.water[1], mound.water[2] + Math.sin(angle) * far];
+    ripples.set([at[0], at[2], clock], nextRipple * 3); nextRipple = (nextRipple + 1) % 4; rippleAt = clock + 1.5 + Math.random() * 2.4;
   }
 
   function reflection(w: number, h: number) {
@@ -216,7 +214,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
       if (plan > 0) { common(line, view); gl.uniform3fv(line.at('uCentre'), mound.pen); gl.uniform1f(line.at('uTurn'), clock * 0.25); gl.uniform1f(line.at('uStrengthL'), plan); gl.bindVertexArray(lineArray); gl.drawArrays(gl.LINES, 0, lineCount); }
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
-    gl.bindVertexArray(null); if (place < 2) drawTraces(); options.hear?.move(place);
+    gl.bindVertexArray(null); if (place < 2) drawTraces();
   }
 
   function drawTraces() {
@@ -274,7 +272,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
 
   const stop = new AbortController(), { signal } = stop, host = canvas.closest<HTMLElement>('[data-hero]') ?? canvas;
   host.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const box = canvas.getBoundingClientRect(); pointer.x = clamp(((e.clientX - box.left) / box.width) * 2 - 1, -1, 1); pointer.y = clamp(1 - ((e.clientY - box.top) / box.height) * 2, -1, 1); }, { passive: true, signal });
-  canvas.addEventListener('click', (e) => { if (!motion || place > 3) return; const at = hit(e.clientX, e.clientY); if (at) { addTap(at, 1); lastTouched = clock; options.hear?.knock(); } }, { signal });
+  canvas.addEventListener('click', (e) => { if (!motion || place > 3) return; const at = hit(e.clientX, e.clientY); if (at) { addTap(at, 1); lastTouched = clock; } }, { signal });
   addEventListener('resize', redraw, { passive: true, signal }); addEventListener('scroll', () => { if (!motion) redraw(); }, { passive: true, signal });
   document.addEventListener('visibilitychange', () => { lastTime = performance.now(); schedule(); }, { signal });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); visible = false; options.onFail?.('The graphics context was lost'); }, { signal });
@@ -285,7 +283,7 @@ export async function createScene(canvas: HTMLCanvasElement, mound: Mound, optio
   return {
     stops: journey.stops, last, screens: journey.screens, redraw, extend,
     setMotion(on) { motion = on; lastTime = performance.now(); if (on) schedule(); },
-    tapDefault() { if (!motion) return; addTap([-0.22, 1.02, 0.36], 1); lastTouched = clock; options.hear?.knock(); schedule(); },
+    tapDefault() { if (!motion) return; addTap([-0.22, 1.02, 0.36], 1); lastTouched = clock; schedule(); },
     dispose() { stop.abort(); watcher.disconnect(); cancelAnimationFrame(raf); visible = false; clean.forEach((f) => f()); },
   };
 }

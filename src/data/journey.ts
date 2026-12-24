@@ -6,6 +6,3 @@ export const chamberNotes: Record<string, string> = {
   'panmixer-support': 'Below: two fungus gardens with the same number of nodules, in different places.',
   uwip: 'Around you: only a drawing, because nothing here has been built.',
 };
-
-/** Which sound belongs to which chamber. A chamber without one keeps the quiet of the tunnel. */
-export const chamberSounds = { 'stream-oxygen': 'water', 'hwin-bench': 'shafts' } as const;

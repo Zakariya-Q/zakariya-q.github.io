@@ -9,8 +9,7 @@
     "preview": "astro preview",
     "test": "node tests/site.mjs",
     "stills": "node scripts/stills.mjs",
-    "mound": "node scripts/mound.mjs",
-    "sound": "node scripts/sound.mjs"
+    "mound": "node scripts/mound.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",

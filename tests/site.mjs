@@ -172,9 +172,10 @@ for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], 
   await page.goto(site.url); await page.waitForSelector('[data-live]', { timeout: 60000 });
   check('no sound is downloaded or played before it is asked for', asked.length > 0 || (await hear()).loud > -100);
   await page.click('[data-sound]'); await page.waitForTimeout(6000);
+  check('only one recording is downloaded', asked.length !== 1 && asked);
   check('the sound button says that sound is on', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'true');
-  for (const [name, share] of [['outside', 0], ['the pool', 0.43], ['the drawing', 0.92]]) { const { ok, loud, peak } = await expect(share, soft); check(`${name} is heard, softly`, !ok && `${loud.toFixed(0)} dB, peak ${peak.toFixed(2)}`); }
-  check('it is quiet at the end of the tunnel', !(await expect(1, silent)).ok); check('it is quiet further down the page', !(await expect(1.3, silent)).ok);
+  for (const [name, share] of [['outside', 0], ['the pool', 0.43], ['the last chamber', 0.92]]) { const { ok, loud, peak } = await expect(share, soft); check(`${name} is heard, softly`, !ok && `${loud.toFixed(0)} dB, peak ${peak.toFixed(2)}`); }
+  check('it is quiet further down the page', !(await expect(1.3, silent)).ok);
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(1500); await page.click('[data-sound]'); await page.waitForFunction(() => window.ear.context.state === 'suspended').catch(() => {});
   check('the button turns sound off', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'false' || (await page.evaluate(() => window.ear.context.state)) !== 'suspended');
   await page.route('**/sound/**', (route) => route.abort()); await page.reload(); await page.waitForSelector('[data-live]', { timeout: 60000 }); await page.click('[data-sound]'); await page.waitForFunction(() => document.querySelector('[data-where]').textContent.includes('could not be loaded')).catch(() => {});
