@@ -8,4 +8,4 @@ export const chamberNotes: Record<string, string> = {
 };
 
 /** Which sound belongs to which chamber. A chamber without one keeps the quiet of the tunnel. */
-export const chamberSounds = { 'stream-oxygen': 'water', 'hwin-bench': 'shafts', 'panmixer-support': 'garden', uwip: 'drawing' } as const;
+export const chamberSounds = { 'stream-oxygen': 'water', 'hwin-bench': 'shafts' } as const;

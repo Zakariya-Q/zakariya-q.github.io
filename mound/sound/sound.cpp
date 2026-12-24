@@ -1,6 +1,6 @@
 // Makes every sound on the website from arithmetic: no recordings and no samples.
 // Each loop repeats without a seam, because everything in it wraps around from the end to the start.
-// All the notes are D, E, F sharp, A or B, so any two places sound well together while one fades into the next.
+// Only air, water and a soft knock. Nothing here holds a note, because notes and chimes rang in the ears.
 // Usage: sound <output folder>
 #include "../src/math.hpp"
 #include <cstdio>
@@ -48,16 +48,13 @@ static void place(Stereo& s, float when, float seconds, float pan, const std::fu
 static float bell(float t, float attack, float fade) { return (1 - std::exp(-t / attack)) * std::exp(-t / fade); }
 static float note(float hz, float t) { return std::sin(TAU * hz * t); }
 
-static Stereo evening() {  // wind in dry grass, and a few crickets a long way off
+static Stereo evening() {  // wind in dry grass
   Stereo s(32); size_t n = s.size();
   for (int side = 0; side < 2; side++) {
     Line& out = side ? s.r : s.l; auto gust = [=](float t) { float g = clampf(drift(std::fmod(t + side * 0.006f, 1.f), 11), 0, 1); return 0.30f + 0.70f * g * g; };
     Line air = filtered(filtered(hiss(n, 101 + side), 0, 0.7f, [=](float t) { return 260 + 420 * gust(t); }), 2, 0.7f, 90.f), grass = filtered(filtered(hiss(n, 201 + side), 1, 0.8f, [=](float t) { return 1900 + 900 * gust(t); }), 0, 0.7f, 4200.f), stir = filtered(hiss(n, 301 + side), 0, 0.7f, 9.f);
     for (size_t i = 0; i < n; i++) { float t = float(i) / n, g = gust(t); out[i] = air[i] * g * 1.5f + grass[i] * g * g * 0.34f * (0.65f + clampf(stir[i] * 9, -0.6f, 0.8f)); }
   }
-  Stereo far(32); Random rnd(7); const float pitch[4] = {3720, 4040, 4310, 3890}, pan[4] = {-0.75f, 0.55f, 0.1f, 0.85f}, loud[4] = {0.030f, 0.022f, 0.014f, 0.018f};
-  for (int c = 0; c < 4; c++) for (float t = rnd.range(0, 1.2f); t < 32; t += rnd.range(0.75f, 1.35f) + (rnd.unit() < 0.16f ? rnd.range(1.5f, 4.f) : 0)) { int beats = 3 + int(rnd.unit() * 2); float hz = pitch[c] * rnd.range(0.996f, 1.004f), v = loud[c] * rnd.range(0.7f, 1); for (int b = 0; b < beats; b++) place(far, t + b * 0.043f, 0.034f, pan[c], [=](float x) { float e = std::sin(3.14159f * x / 0.034f); return v * e * e * note(hz, x); }); }
-  room(far, 1.5f, 0.45f, 0.9f, 0.45f); far.l = filtered(far.l, 0, 0.7f, 5200.f); far.r = filtered(far.r, 0, 0.7f, 5200.f); for (size_t i = 0; i < n; i++) { s.l[i] += far.l[i]; s.r[i] += far.r[i]; }
   return s;
 }
 
@@ -75,41 +72,26 @@ static Stereo tunnel() {  // the hush of thick walls, breathing slowly, with the
 static Stereo water() {  // a thin trickle somewhere in the dark
   Stereo s(26); Random rnd(51);
   for (int k = 0; k < 520; k++) { float hz = 420 * std::pow(3.4f, rnd.unit()), fade = 9.f / hz, v = 0.030f * rnd.range(0.2f, 1) * (0.35f + 0.65f * clampf(drift(float(k) / 520, 52), 0, 1)); place(s, 26.f * k / 520 + rnd.range(0, 0.05f), fade * 7, rnd.range(-0.1f, 0.75f), [=](float x) { return v * bell(x, 0.0016f, fade) * std::sin(TAU * hz * (x + 0.9f * x * x / (fade * 14))); }); }
-  room(s, 2.6f, 0.35f, 1.0f, 0.5f); Line bed = filtered(hiss(s.size(), 61), 1, 0.8f, 180.f), top = filtered(hiss(s.size(), 62), 1, 0.7f, 620.f);
+  room(s, 0.9f, 0.65f, 0.7f, 0.6f); Line bed = filtered(hiss(s.size(), 61), 1, 0.8f, 180.f), top = filtered(hiss(s.size(), 62), 1, 0.7f, 620.f);
   for (size_t i = 0; i < s.size(); i++) { float t = float(i) / s.size(); s.l[i] += bed[i] * 0.10f + top[i] * 0.012f * (1 + drift(t, 63)); s.r[i] += bed[(i + 700) % s.size()] * 0.10f + top[(i + 900) % s.size()] * 0.012f * (1 + drift(t, 64)); }
   return s;
 }
 
-static Stereo shafts() {  // air moving across five openings, one note for each
-  Stereo s(34); const float hz[5] = {146.83f, 220.f, 293.66f, 369.99f, 440.f}, loud[5] = {1.0f, 0.85f, 0.62f, 0.36f, 0.30f};
+static Stereo shafts() {  // air moving slowly past five openings, one after another, with no pitch of its own
+  Stereo s(34); const float hz[5] = {210, 290, 380, 330, 250};
   for (int k = 0; k < 5; k++) {
-    Line raw = hiss(s.size(), 500 + k), tone = filtered(filtered(raw, 1, 46.f, hz[k]), 1, 30.f, hz[k]), over = filtered(filtered(raw, 1, 50.f, hz[k] * 2), 1, 30.f, hz[k] * 2), breath = filtered(raw, 1, 1.2f, hz[k] * 3.1f); float pan = -0.8f + 0.4f * k, a = (pan + 1) * 0.785398f;
-    for (size_t i = 0; i < s.size(); i++) { float t = float(i) / s.size(), swell = 0.5f - 0.5f * std::cos(TAU * ((k % 2 ? 2 : 1) * t + k * 0.21f)), v = loud[k] * (0.12f + 0.88f * swell * swell) * (tone[i] * 6.5f + over[i] * 1.1f + breath[i] * 0.035f); s.l[i] += v * std::cos(a); s.r[i] += v * std::sin(a); }
+    Line air = filtered(filtered(hiss(s.size(), 500 + k), 1, 0.7f, hz[k]), 0, 0.7f, 900.f); float pan = -0.8f + 0.4f * k, a = (pan + 1) * 0.785398f;
+    for (size_t i = 0; i < s.size(); i++) { float t = float(i) / s.size(), swell = 0.5f - 0.5f * std::cos(TAU * ((k % 2 ? 2 : 1) * t + k * 0.21f)), v = (0.15f + 0.85f * swell * swell) * air[i]; s.l[i] += v * std::cos(a); s.r[i] += v * std::sin(a); }
   }
-  room(s, 3.2f, 0.4f, 0.7f, 0.7f); return s;
+  room(s, 1.2f, 0.6f, 0.4f, 0.8f); return s;
 }
 
-static float warm(float hz, float t) { return note(hz, t) + 0.28f * note(hz * 2, t) + 0.09f * note(hz * 3, t) + 0.03f * note(hz * 4, t); }
-static Stereo garden() {  // two voices playing nearly the same thing, one on each side
-  Stereo s(32); const float a[8] = {146.83f, 220.f, 293.66f, 220.f, 164.81f, 246.94f, 329.63f, 220.f}, b[8] = {146.83f, 220.f, 369.99f, 220.f, 164.81f, 246.94f, 293.66f, 220.f};
-  for (int k = 0; k < 8; k++) { place(s, k * 4.f, 11, -0.55f, [=](float t) { return 0.10f * bell(t, 1.1f, 2.6f) * warm(a[k], t); }); place(s, k * 4.f + 1.55f, 11, 0.55f, [=](float t) { return 0.092f * bell(t, 1.1f, 2.6f) * warm(b[k] * 1.0022f, t); }); }
-  room(s, 2.8f, 0.5f, 0.75f, 0.8f); return s;
-}
-
-static Stereo drawing() {  // single clear tones with a lot of space around them: an outline and no more
-  Stereo s(30); Random rnd(81); const float tones[6] = {587.33f, 880.f, 659.26f, 739.99f, 440.f, 987.77f}; const int order[9] = {0, 1, 2, 4, 0, 3, 1, 2, 5};
-  for (int k = 0; k < 9; k++) { float hz = tones[order[k]], v = 0.085f * std::pow(440 / hz, 0.7f); place(s, k * 30.f / 9 + rnd.range(0, 0.9f), 9, rnd.range(-.6f, .6f), [=](float t) { return v * bell(t, 0.045f, 1.7f) * (note(hz, t) + 0.10f * note(hz * 2.004f, t) * std::exp(-t * 2)); }); }
-  for (size_t i = 0; i < s.size(); i++) { float t = float(i) / RATE, x = float(i) / s.size(), hold = 0.012f * (0.4f + drift(x, 83)); float cycles = std::round(220.f * 30) / 30, high = std::round(329.63f * 30) / 30; s.l[i] += hold * note(cycles, t); s.r[i] += hold * 0.8f * note(high, t); }
-  room(s, 4.2f, 0.25f, 0.95f, 0.7f); return s;
-}
-
-/// Four drips, the chime for reaching a chamber, and a soft knock. Each has a four-second slot.
+/// Four drips and a soft knock. Each has a four-second slot.
 static Stereo cues() {
-  Stereo s(24); const float drop[4] = {620, 760, 905, 540};
-  for (int k = 0; k < 4; k++) { float hz = drop[k], pan = 0; place(s, k * 4 + 0.1f, 0.5f, pan, [=](float t) { float p = hz * t + hz * 0.16f * (t + 0.022f * std::exp(-t / 0.022f) - 0.022f); return 0.34f * bell(t, 0.0022f, 0.040f) * std::sin(TAU * p); }); float up = hz * 1.62f; place(s, k * 4 + 0.1f + 0.085f, 0.4f, pan, [=](float t) { return 0.11f * bell(t, 0.0020f, 0.026f) * std::sin(TAU * (up * t + up * 1.4f * t * t)); }); }
-  place(s, 16.1f, 3.2f, -0.15f, [=](float t) { return 0.15f * bell(t, 0.030f, 0.95f) * warm(293.66f, t); }); place(s, 16.32f, 3.2f, 0.15f, [=](float t) { return 0.12f * bell(t, 0.030f, 1.05f) * warm(440.f, t); });
-  place(s, 20.1f, 1.6f, 0, [=](float t) { float p = 46 * t + 26 * 0.06f * (1 - std::exp(-t / 0.06f)); return 0.62f * bell(t, 0.0045f, 0.17f) * std::sin(TAU * p) + 0.10f * bell(t, 0.004f, 0.05f) * note(147, t); });
-  room(s, 1.9f, 0.35f, 0.42f); 
+  Stereo s(20); const float drop[4] = {620, 760, 905, 540};
+  for (int k = 0; k < 4; k++) { float hz = drop[k], pan = 0; place(s, k * 4 + 0.1f, 0.5f, pan, [=](float t) { float p = hz * t + hz * 0.16f * (t + 0.022f * std::exp(-t / 0.022f) - 0.022f); return 0.34f * bell(t, 0.0022f, 0.022f) * std::sin(TAU * p); }); float up = hz * 1.62f; place(s, k * 4 + 0.1f + 0.085f, 0.4f, pan, [=](float t) { return 0.09f * bell(t, 0.0020f, 0.015f) * std::sin(TAU * (up * t + up * 1.4f * t * t)); }); }
+  place(s, 16.1f, 1.6f, 0, [=](float t) { float p = 46 * t + 26 * 0.06f * (1 - std::exp(-t / 0.06f)); return 0.62f * bell(t, 0.0045f, 0.17f) * std::sin(TAU * p) + 0.10f * bell(t, 0.004f, 0.05f) * note(147, t); });
+  room(s, 0.6f, 0.6f, 0.30f);
   // Close every slot gently, so no echo leaks into the next.
   for (size_t i = 0; i < s.size(); i++) { float t = std::fmod(float(i) / RATE, 4.f), k = smooth(0.02f, 0.09f, t) * smooth(3.95f, 3.1f, t); s.l[i] *= k; s.r[i] *= k; } return s;
 }
@@ -126,6 +108,5 @@ static void save(const std::string& path, Stereo s, float rms, float extra) {
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: sound <output folder>\n"); return 1; } const std::string out = std::string(argv[1]) + "/";
   // The extra two seconds repeat the start, so that the browser can loop from any point inside them.
-  save(out + "evening.wav", evening(), 0.050f, 2); save(out + "tunnel.wav", tunnel(), 0.060f, 2); save(out + "water.wav", water(), 0.036f, 2); save(out + "shafts.wav", shafts(), 0.044f, 2);
-  save(out + "garden.wav", garden(), 0.046f, 2); save(out + "drawing.wav", drawing(), 0.036f, 2); save(out + "cues.wav", cues(), 0, 0);
+  save(out + "evening.wav", evening(), 0.050f, 2); save(out + "tunnel.wav", tunnel(), 0.060f, 2); save(out + "water.wav", water(), 0.036f, 2); save(out + "shafts.wav", shafts(), 0.040f, 2); save(out + "cues.wav", cues(), 0, 0);
 }

@@ -27,7 +27,6 @@ function start(hero: HTMLElement) {
     if (now !== here) {
       here = now; const id = now < 0 ? '' : scene!.stops[now].id;
       for (const p of panels) p.toggleAttribute('data-here', p.dataset.stop === id);
-      if (now >= 0) sound?.arrive();
       if (now >= 0) where.textContent = `Chamber ${now + 1} of ${scene!.stops.length}: ${panels[now].querySelector('h2')!.textContent}`;
     }
     sound?.hush(document.hidden || scrollY > hero.offsetHeight - innerHeight * 0.45);
@@ -44,11 +43,13 @@ function start(hero: HTMLElement) {
   async function load() {
     try {
       const small = matchMedia('(max-width: 760px)').matches || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4, stop = new AbortController();
-      const [{ createScene }, { loadMound }] = await Promise.all([import('./mound/scene'), import('./mound/load')]);
-      const mound = await loadMound(hero.dataset.files!, small && !posing ? 'small' : 'large', stop.signal);
+      const size = small && !posing ? 'small' : 'large', early = fetch(`${hero.dataset.files}mound-${size}.bin`), scenery = import('./mound/scene'); for (const p of [early, scenery]) p.catch(() => { /* handled where it is awaited */ });
+      const { loadMound, loadChambers } = await import('./mound/load'), mound = await loadMound(hero.dataset.files!, size, stop.signal, early), chambers = loadChambers(hero.dataset.files!, size, stop.signal), { createScene } = await scenery;
+      chambers.catch(() => { /* reported below */ });
       await new Promise<void>((ready) => {
-        scene = createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, hear: { move: (place) => sound?.move(place), drip: (side, near) => sound?.drip(side, near), knock: () => sound?.knock() }, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } });
+        void createScene(canvas, mound, { small, motion: !posing, traces: find<HTMLCanvasElement>('traces'), progress: () => progress, hear: { move: (place) => sound?.move(place), drip: (side, near) => sound?.drip(side, near), knock: () => sound?.knock() }, onReady: () => { hero.setAttribute('data-ready', ''); signals.hidden = false; ready(); }, onFail: (why) => { giveUp(why); ready(); } }).then((made) => { scene = made; });
       });
+      chambers.then((c) => scene?.extend(c)).catch((error: Error) => console.info(`The chambers did not load: ${error.message}`));
       if (scene && remembered()) for (const kind of ['pointerup', 'keyup'] as const) addEventListener(kind, (e) => { if (!sound && remembered() && !speaker.contains(e.target as Node)) void listen(true); }, { once: true });
       if (scene) { hero.style.setProperty('--screens', String((scene as SceneHandle).screens)); show(!posing); }
     } catch (error) { giveUp((error as Error).message); }
@@ -99,9 +100,13 @@ function start(hero: HTMLElement) {
 
   if (!document.createElement('canvas').getContext('webgl2') || !('DecompressionStream' in window)) return;
   guide.hidden = false; measure();
-  if (calm.matches && !posing) return;
+  // Someone who saves data, or is on a very slow connection, gets the mound only when they ask to go in.
+  const link = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if ((calm.matches || link?.saveData || /2g/.test(link?.effectiveType ?? '')) && !posing) return;
   // Windows shorter than the opening itself (phones held sideways) keep the still page until someone asks to go in.
   // One pixel of slack: with display scaling the opening can be 768.5 high, which one side rounds up and the other down.
   const begin = async () => { await (loading ??= load()); if (scrollY < 40 && !location.hash && innerHeight >= stage.offsetHeight - 1) open(); };
-  if (document.readyState === 'complete') void begin(); else addEventListener('load', () => void begin(), { once: true });
+  // The still picture comes first. The live scene starts loading the moment that picture is there.
+  const picture = hero.querySelector<HTMLImageElement>('.still img')!;
+  if (picture.complete) void begin(); else for (const kind of ['load', 'error']) picture.addEventListener(kind, () => void begin(), { once: true });
 }

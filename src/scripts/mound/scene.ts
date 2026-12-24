@@ -1,5 +1,5 @@
 import { planJourney, type Stop } from './journey';
-import type { Mound } from './load';
+import type { Chambers, Mound, Piece } from './load';
 import { add, clamp, cross, curve, dot, mix, multiply, smoothstep, subtract, unfold, unit, type Mat4, type Vec3 } from './math';
 import * as glsl from './shaders';
 import { SENSORS, waveAt, type Tap } from './signal';
@@ -22,6 +22,8 @@ export interface SceneHandle {
   last: number;
   /** How many screens of scrolling the route takes. */
   screens: number;
+  /** Adds the chambers. Until then the camera waits in the entrance. */
+  extend(chambers: Chambers): Promise<void>;
   setMotion(on: boolean): void;
   tapDefault(): void;
   redraw(): void;
@@ -32,25 +34,32 @@ interface Chunk { name: string; array: WebGLVertexArrayObject; count: number; bo
 interface View { camera: Mat4; eye: Vec3; right: Vec3; up: Vec3; forward: Vec3; lens: [number, number, number, number]; planes: number[][] }
 
 const TAPS = 4, HISTORY = 260, CREW = 90;
+/** How far along its route the camera may go before the chambers are there. */
+const THRESHOLD = 3.4;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: SceneOptions): SceneHandle | null {
+export async function createScene(canvas: HTMLCanvasElement, mound: Mound, options: SceneOptions): Promise<SceneHandle | null> {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' })!;
   if (!gl) { options.onFail?.('WebGL 2 is not available'); return null; }
   const { small } = options;
   const clean: (() => void)[] = [];
 
   // --- Setting up -----------------------------------------------------------------------------
+  // Preparing a drawing program can take a phone a good part of a second. The browser does it in the background as long as nobody asks for the result,
+  // so all of them are started first and `settle` only asks once each is done.
+  const background = gl.getExtension('KHR_parallel_shader_compile');
   function program(vertex: string, fragment: string) {
     const p = gl.createProgram()!; clean.push(() => gl.deleteProgram(p));
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const s = gl.createShader(type)!; gl.shaderSource(s, source); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader error');
-      gl.attachShader(p, s); gl.deleteShader(s);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link error');
-    const known = new Map<string, WebGLUniformLocation | null>();
-    return { use: () => gl.useProgram(p), at: (name: string) => { if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name)); return known.get(name)!; } };
+    const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, source]) => { const s = gl.createShader(type)!; gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); return s; });
+    gl.linkProgram(p); const known = new Map<string, WebGLUniformLocation | null>();
+    return {
+      done: () => !background || Boolean(gl.getProgramParameter(p, background.COMPLETION_STATUS_KHR)),
+      check() { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(shaders.map((s) => gl.getShaderInfoLog(s)).find(Boolean) || gl.getProgramInfoLog(p) || 'link error'); shaders.forEach((s) => gl.deleteShader(s)); },
+      use: () => gl.useProgram(p), at: (name: string) => { if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name)); return known.get(name)!; },
+    };
+  }
+  async function settle(...programs: Program[]) {
+    for (const p of programs) { while (!p.done()) { if (gl.isContextLost()) throw new Error('The graphics context was lost'); await pause(12); } p.check(); if (!background) await pause(0); }
   }
   type Program = ReturnType<typeof program>;
   const buffer = (target: number, data: AllowSharedBufferSource | number, usage: number = gl.STATIC_DRAW) => { const b = gl.createBuffer()!; clean.push(() => gl.deleteBuffer(b)); gl.bindBuffer(target, b); gl.bufferData(target, data as AllowSharedBufferSource, usage); return b; };
@@ -65,21 +74,19 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
   let solid: Program, pick: Program, sky: Program, grass: Program, termite: Program, water: Program, dust: Program, line: Program;
   let chunks: Chunk[], grassArray: WebGLVertexArrayObject, termiteArray: WebGLVertexArrayObject, crewBuffer: WebGLBuffer, dustArray: WebGLVertexArrayObject, lineArray: WebGLVertexArrayObject, empty: WebGLVertexArrayObject;
   let mirror: { frame: WebGLFramebuffer; image: WebGLTexture; depth: WebGLRenderbuffer; w: number; h: number } | null = null;
-  let picker: WebGLFramebuffer, dustCount = 0, lineCount = 0;
+  let picker: WebGLFramebuffer, dustCount = 0, lineCount = 0, deep: Chambers | null = null, canPick = false;
   const crew = new Float32Array(CREW * 10);
+  const build = (pieces: Piece[]): Chunk[] => pieces.map((c) => {
+    const array = vertexArray(); buffer(gl.ARRAY_BUFFER, c.vertices); buffer(gl.ELEMENT_ARRAY_BUFFER, c.indices);
+    field(0, 3, gl.UNSIGNED_SHORT, 20, 0); field(1, 2, gl.UNSIGNED_BYTE, 20, 6); field(2, 4, gl.BYTE, 20, 8); field(3, 4, gl.UNSIGNED_BYTE, 20, 12); field(4, 3, gl.UNSIGNED_BYTE, 20, 16); gl.bindVertexArray(null);
+    return { name: c.name, array, count: c.indices.length, box: [...c.at, c.span], middle: add(c.at, c.size, 0.5), radius: Math.hypot(...c.size) / 2 };
+  });
   try {
-    solid = program(glsl.SOLID_VERTEX, glsl.SOLID_FRAGMENT); pick = program(glsl.SOLID_VERTEX, glsl.PICK_FRAGMENT); sky = program(glsl.SKY_VERTEX, glsl.SKY_FRAGMENT); grass = program(glsl.GRASS_VERTEX, glsl.GRASS_FRAGMENT);
-    termite = program(glsl.TERMITE_VERTEX, glsl.TERMITE_FRAGMENT); water = program(glsl.WATER_VERTEX, glsl.WATER_FRAGMENT); dust = program(glsl.DUST_VERTEX, glsl.DUST_FRAGMENT); line = program(glsl.LINE_VERTEX, glsl.LINE_FRAGMENT);
+    solid = program(glsl.SOLID_VERTEX, glsl.SOLID_FRAGMENT); sky = program(glsl.SKY_VERTEX, glsl.SKY_FRAGMENT); grass = program(glsl.GRASS_VERTEX, glsl.GRASS_FRAGMENT);
+    dust = program(glsl.DUST_VERTEX, glsl.DUST_FRAGMENT);
     texture(mound.colour, 0); texture(mound.relief, 1);
-    chunks = mound.chunks.map((c) => {
-      const array = vertexArray(); buffer(gl.ARRAY_BUFFER, c.vertices); buffer(gl.ELEMENT_ARRAY_BUFFER, c.indices);
-      field(0, 3, gl.UNSIGNED_SHORT, 20, 0); field(1, 2, gl.UNSIGNED_BYTE, 20, 6); field(2, 4, gl.BYTE, 20, 8); field(3, 4, gl.UNSIGNED_BYTE, 20, 12); field(4, 3, gl.UNSIGNED_BYTE, 20, 16);
-      return { name: c.name, array, count: c.indices.length, box: [...c.at, c.span], middle: add(c.at, c.size, 0.5), radius: Math.hypot(...c.size) / 2 };
-    });
+    chunks = build(mound.chunks);
     grassArray = vertexArray(); buffer(gl.ARRAY_BUFFER, mound.grass.vertices); field(0, 3, gl.UNSIGNED_SHORT, 16, 0, 1); field(1, 4, gl.UNSIGNED_BYTE, 16, 6, 1); field(2, 4, gl.UNSIGNED_BYTE, 16, 10, 1);
-    termiteArray = vertexArray(); buffer(gl.ARRAY_BUFFER, mound.termite.vertices); field(0, 3, gl.SHORT, 12, 0); field(1, 2, gl.BYTE, 12, 6); field(2, 2, gl.UNSIGNED_BYTE, 12, 8); buffer(gl.ELEMENT_ARRAY_BUFFER, mound.termite.indices);
-    crewBuffer = buffer(gl.ARRAY_BUFFER, crew.byteLength, gl.DYNAMIC_DRAW); field(3, 4, gl.FLOAT, 40, 0, 1, false); field(4, 3, gl.FLOAT, 40, 16, 1, false); field(5, 3, gl.FLOAT, 40, 28, 1, false);
-
     const specks: number[] = [], eyes = mound.camera.map((k) => k[0]);
     for (let i = 0; i < (small ? 70 : 190); i++) specks.push(-1.6 + Math.random() * 4.2, 0.1 + Math.random() ** 1.5 * 2.4, 0.4 + Math.random() * 3.6, 3.5 + Math.random() * 4.5, 0, Math.random());
     for (let i = 0; i < (small ? 160 : 420); i++) { const at = curve(eyes, 3 + Math.random() * 14.4), off = () => (Math.random() - 0.5) * 0.26; specks.push(at[0] + off(), at[1] + off() * 0.8, at[2] + off(), 0.35 + Math.random() * 0.5, 1, Math.random()); }
@@ -89,6 +96,7 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
     picker = gl.createFramebuffer()!; const spot = gl.createTexture()!, spotDepth = gl.createRenderbuffer()!; clean.push(() => { gl.deleteFramebuffer(picker); gl.deleteTexture(spot); gl.deleteRenderbuffer(spotDepth); });
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, spot); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1); gl.bindRenderbuffer(gl.RENDERBUFFER, spotDepth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 1, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, picker); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, spot, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, spotDepth); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    await settle(solid, sky, grass, dust);
   } catch (error) { clean.forEach((f) => f()); options.onFail?.(String((error as Error).message)); return null; }
 
   // --- State ----------------------------------------------------------------------------------
@@ -150,7 +158,7 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
   }
 
   function muster(eye: Vec3) {
-    const { steps, count, lanes, at, span, home, vertices } = mound.paths; let n = 0;
+    const { steps, count, lanes, at, span, home, vertices } = deep!.paths; let n = 0;
     const point = (path: number, k: number): Vec3 => { const o = (path * steps + k) * 8; return [0, 2, 4].map((d, i) => at[i] + (vertices.getUint16(o + d, true) / 65535) * span) as Vec3; };
     const up = (path: number, k: number) => { const o = (path * steps + k) * 8; return unfold(vertices.getInt8(o + 6) / 127, vertices.getInt8(o + 7) / 127); };
     for (let path = 0; path < count && n < CREW; path++) {
@@ -190,13 +198,13 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
     resize(); view = look(); const { eye } = view, w = canvas.width, h = canvas.height, indoors = place > 2.4;
     exposure = mix(0.50, 1.18, smoothstep(2.5, 4.2, place)); lamp = 0.040 * along((k) => k[3], place); reveal = 1 - smoothstep(last - 0.75, last - 0.05, place); frameLamps = lamps(eye);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    const pool = Math.hypot(...subtract(eye, mound.water)) < 0.62 && eye[1] > mound.water[1]; if (pool) { rain(); reflection(w, h); }
+    const pool = deep && Math.hypot(...subtract(eye, mound.water)) < 0.62 && eye[1] > mound.water[1]; if (pool) { rain(); reflection(w, h); }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (reveal > 0) {
       drawSolid(view, indoors ? inside : [...outside, ...inside.filter((c) => /in[01]|sensor/.test(c.name))]);
       if (indoors && place < 4) drawSolid(view, outside);
-      const n = place > 1.2 ? muster(eye) : 0;
-      if (n) { common(termite, view); gl.uniform1f(termite.at('uClip'), -100); gl.uniform1f(termite.at('uDay'), smoothstep(3.6, 2.4, place)); gl.bindVertexArray(termiteArray); gl.bindBuffer(gl.ARRAY_BUFFER, crewBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, crew, 0, n * 10); gl.drawElementsInstanced(gl.TRIANGLES, mound.termite.indices.length, gl.UNSIGNED_INT, 0, n); }
+      const n = deep && place > 1.2 ? muster(eye) : 0;
+      if (n) { common(termite, view); gl.uniform1f(termite.at('uClip'), -100); gl.uniform1f(termite.at('uDay'), smoothstep(3.6, 2.4, place)); gl.bindVertexArray(termiteArray); gl.bindBuffer(gl.ARRAY_BUFFER, crewBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, crew, 0, n * 10); gl.drawElementsInstanced(gl.TRIANGLES, deep!.termite.indices.length, gl.UNSIGNED_INT, 0, n); }
       if (!indoors) {
         common(grass, view); gl.uniform3fv(grass.at('uSunG'), mound.sun); gl.uniform3fv(grass.at('uSunColourG'), mound.sunColour); gl.uniform1f(grass.at('uPixel'), (view.lens[1] * 2) / h); gl.bindVertexArray(grassArray); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 12, mound.grass.count);
         common(sky, view); gl.uniform3fv(sky.at('uRight'), view.right); gl.uniform3fv(sky.at('uUp'), view.up); gl.uniform3fv(sky.at('uForward'), view.forward); gl.uniform4fv(sky.at('uLens'), view.lens); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
@@ -204,7 +212,7 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       if (pool) { common(water, view); gl.uniform1i(water.at('uMirror'), 2); gl.uniform2f(water.at('uScreen'), w, h); gl.uniform3fv(water.at('uCentre'), mound.water); gl.uniform3fv(water.at('uRipples'), ripples); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       common(dust, view); gl.uniform1f(dust.at('uPixels'), (h / view.lens[1]) * 0.0011); gl.bindVertexArray(dustArray); gl.drawArrays(gl.POINTS, 0, dustCount);
-      const plan = smoothstep(16.8, 17.7, place) * smoothstep(19.3, 18.7, place);
+      const plan = !deep ? 0 : smoothstep(16.8, 17.7, place) * smoothstep(19.3, 18.7, place);
       if (plan > 0) { common(line, view); gl.uniform3fv(line.at('uCentre'), mound.pen); gl.uniform1f(line.at('uTurn'), clock * 0.25); gl.uniform1f(line.at('uStrengthL'), plan); gl.bindVertexArray(lineArray); gl.drawArrays(gl.LINES, 0, lineCount); }
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
@@ -222,6 +230,7 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
 
   /** The point on the ground or mound under a click. */
   function hit(clientX: number, clientY: number): Vec3 | null {
+    if (!canPick) return null;
     const box = canvas.getBoundingClientRect(), nx = ((clientX - box.left) / box.width) * 2 - 1, ny = 1 - ((clientY - box.top) / box.height) * 2, zoom = canvas.height;
     const narrow = multiply(new Float32Array([zoom, 0, 0, 0, 0, zoom, 0, 0, 0, 0, 1, 0, -nx * zoom, -ny * zoom, 0, 1]), view.camera), bytes = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, picker); gl.viewport(0, 0, 1, 1); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); pick.use(); gl.uniformMatrix4fv(pick.at('uCamera'), false, narrow); gl.uniform3fv(pick.at('uEye'), view.eye);
@@ -232,19 +241,36 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
   }
 
   function tick(now: number) {
-    raf = 0; const raw = (now - lastTime) / 1000, dt = Math.min(raw, 0.05); lastTime = now; const goal = journey.keyAt(options.progress());
+    raf = 0; const raw = (now - lastTime) / 1000, dt = Math.min(raw, 0.05); lastTime = now; const goal = Math.min(journey.keyAt(options.progress()), deep ? last : THRESHOLD);
     if (motion) {
       clock += dt; const ease = 1 - Math.exp(-4.5 * dt); pointer.sx += (pointer.x - pointer.sx) * ease; pointer.sy += (pointer.y - pointer.sy) * ease;
       place += (goal - place) * (1 - Math.exp(-6.5 * Math.max(dt, raw > 0.2 ? raw : dt)));
       if (place < 1.5) { if (clock > nextQuiet && clock - lastTouched > 6) { addTap([-0.5 + Math.random() * 1.1, 0.35 + Math.random() * 0.9, 0.3], 0.5 + Math.random() * 0.2); nextQuiet = clock + 5 + Math.random() * 3; } sampleSensors(clock); } else sampled = clock;
     } else place = goal;
     render(); if (!ready) { ready = true; options.onReady?.(); } frame++;
+    if (frame === 1) void finish();
     // Draw fewer pixels if this device can't keep up, and stop moving if that is not enough.
-    if (motion && frame > 12) { slow = raw > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 26) { slow = 0; if (quality > 0.7) quality = Math.max(0.65, quality - 0.35); else if (raw > 0.14) { motion = false; canvas.dispatchEvent(new CustomEvent('scene:too-slow')); } } }
+    if (motion && frame > 12) { slow = raw > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > (frame < 90 ? 10 : 26)) { slow = 0; if (quality > 0.7) quality = Math.max(0.65, quality - 0.35); else if (raw > 0.14) { motion = false; canvas.dispatchEvent(new CustomEvent('scene:too-slow')); } } }
     schedule();
   }
   function schedule() { if (!raf && visible && !document.hidden && motion) raf = requestAnimationFrame(tick); }
   function redraw() { if (!raf && visible) { lastTime = performance.now(); raf = requestAnimationFrame(tick); } }
+
+  // The programs that the opening does without are prepared once it is on the screen.
+  let finished: Promise<void> | null = null;
+  function finish() {
+    return (finished ??= (async () => {
+      pick = program(glsl.SOLID_VERTEX, glsl.PICK_FRAGMENT); termite = program(glsl.TERMITE_VERTEX, glsl.TERMITE_FRAGMENT); water = program(glsl.WATER_VERTEX, glsl.WATER_FRAGMENT); line = program(glsl.LINE_VERTEX, glsl.LINE_FRAGMENT);
+      await settle(pick, termite, water, line); canPick = true;
+    })().catch((error: Error) => options.onFail?.(error.message)));
+  }
+  async function extend(more: Chambers) {
+    await finish(); if (!canPick) return;
+    for (const piece of more.chunks) { const [c] = build([piece]); chunks.push(c); inside.push(c); await pause(0); }  // one at a time, so that nothing stutters
+    termiteArray = vertexArray(); buffer(gl.ARRAY_BUFFER, more.termite.vertices); field(0, 3, gl.SHORT, 12, 0); field(1, 2, gl.BYTE, 12, 6); field(2, 2, gl.UNSIGNED_BYTE, 12, 8); buffer(gl.ELEMENT_ARRAY_BUFFER, more.termite.indices);
+    crewBuffer = buffer(gl.ARRAY_BUFFER, crew.byteLength, gl.DYNAMIC_DRAW); field(3, 4, gl.FLOAT, 40, 0, 1, false); field(4, 3, gl.FLOAT, 40, 16, 1, false); field(5, 3, gl.FLOAT, 40, 28, 1, false); gl.bindVertexArray(null);
+    deep = more; redraw();
+  }
 
   const stop = new AbortController(), { signal } = stop, host = canvas.closest<HTMLElement>('[data-hero]') ?? canvas;
   host.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const box = canvas.getBoundingClientRect(); pointer.x = clamp(((e.clientX - box.left) / box.width) * 2 - 1, -1, 1); pointer.y = clamp(1 - ((e.clientY - box.top) / box.height) * 2, -1, 1); }, { passive: true, signal });
@@ -257,7 +283,7 @@ export function createScene(canvas: HTMLCanvasElement, mound: Mound, options: Sc
   if (!motion) sampled = clock = 40;
   view = look(); redraw();
   return {
-    stops: journey.stops, last, screens: journey.screens, redraw,
+    stops: journey.stops, last, screens: journey.screens, redraw, extend,
     setMotion(on) { motion = on; lastTime = performance.now(); if (on) schedule(); },
     tapDefault() { if (!motion) return; addTap([-0.22, 1.02, 0.36], 1); lastTouched = clock; options.hear?.knock(); schedule(); },
     dispose() { stop.abort(); watcher.disconnect(); cancelAnimationFrame(raf); visible = false; clean.forEach((f) => f()); },

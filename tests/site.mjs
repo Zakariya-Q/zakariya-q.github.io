@@ -142,6 +142,15 @@ for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], 
   if (live) { await page.click('[data-motion]'); await page.click('[data-next]'); await settle(page, 400); await page.click('[data-next]'); await settle(page, 700); check(`a chamber has no overlaps at ${width} by ${height}`, [...await clash(['[data-here]', '.controls', '.leave']), ...await page.evaluate(() => (document.querySelector('[data-here]')?.getBoundingClientRect().top ?? -1) < 0 ? ['the text runs off the top'] : [])]); }
   await close();
 }
+{ // A slow connection: the mound comes alive first, and the chambers follow
+  const context = await browser.newContext({ ...lighter, viewport: { width: 390, height: 640 } }), page = await context.newPage(), errors = []; page.setDefaultTimeout(120000);
+  page.on('pageerror', (e) => errors.push(e.message)); let letThrough; const wait = new Promise((done) => { letThrough = done; });
+  await page.route('**/*-inside.bin', async (route) => { await wait; await route.continue(); });
+  await page.goto(site.url); check('the mound comes alive before the chambers have arrived', !(await page.waitForSelector('[data-live]').catch(() => null)));
+  await page.click('[data-next]'); await settle(page, 600); check('a project can be read while its chamber is on the way', !(await page.waitForSelector('[data-here]').catch(() => null)));
+  const arrived = page.waitForResponse((r) => r.url().endsWith('-inside.bin')); letThrough(); await arrived; await settle(page, 1500);
+  check('the chambers arriving causes no errors', errors); await context.close();
+}
 { // Display scaling gives heights such as 768.5, which must not switch the journey off
   const { page, close } = await open('/about/', { ...lighter, reducedMotion: 'no-preference', viewport: { width: 1024, height: 768 } });
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const stage = document.querySelector('.stage'); if (stage) stage.style.height = 'calc(100svh + 0.55px)'; }));

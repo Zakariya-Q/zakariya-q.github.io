@@ -17,7 +17,7 @@ You need `g++` or `clang++` with C++20, and `ffmpeg`.
 3. **Digging** (`shape.hpp`): the broken entrance, the tunnel, side galleries and five chambers.
 4. **Things** (`objects.hpp`): logger, cables, sensor disc, fungus combs, stones, grass and one worker termite.
 5. **Light** (`light.hpp`, `bvh.hpp`): rays from every point find the sun, the sky, the chamber lamps, and light that has bounced off up to four walls.
-6. **Files** (`main.cpp`): a desktop version and a lighter one for phones, plus the camera's route.
+6. **Files** (`main.cpp`): a desktop version and a lighter one for phones, plus the camera's route. Each version is split in two. The page loads the outside first, and fetches the chambers while the visitor looks at it.
 
 The mound's form follows the real animal's. The route inside is invented for this site, and it is not a survey of a nest.
 
@@ -27,13 +27,13 @@ The mound's form follows the real animal's. The route inside is invented for thi
 
 | File | Where | What |
 |---|---|---|
-| `evening` | Outside | Wind in dry grass and distant crickets. It is muffled as you go in |
+| `evening` | Outside | Wind in dry grass. It is muffled as you go in |
 | `tunnel` | Everywhere inside | A low hush and a faint patter of feet |
 | `water` | Pool | A thin trickle. Each drip matches a ripple you can see |
-| `shafts` | Five shafts | Air across five openings, one note for each |
-| `garden` | Fungus gardens | Two voices playing nearly the same tune, one on each side |
-| `drawing` | Line drawing | Single clear tones with space around them |
-| `cues` | | Drips, the chime for reaching a chamber, and the knock for a tap |
+| `shafts` | Five shafts | Air moving slowly past five openings |
+| `cues` | | Drips, and the knock for a tap |
+
+Nothing holds a note. Earlier versions had chimes and tones, and they were tiring to listen to.
 
 The page is silent until someone presses Sound. `src/scripts/mound/sound.ts` mixes the sounds by where the camera is. To change which chamber has which sound, edit `chamberSounds` in `src/data/journey.ts`.
 

@@ -4,10 +4,10 @@
  */
 import { clamp, smoothstep } from './math';
 
-type Bed = 'evening' | 'tunnel' | 'water' | 'shafts' | 'garden' | 'drawing';
+type Bed = 'evening' | 'tunnel' | 'water' | 'shafts';
 interface Channel { level: GainNode; tone: BiquadFilterNode; set: [level: number, tone: number] }
 /** Where each short sound starts in cues.mp3, in seconds. */
-const CUES = { drips: [0, 4, 8, 12], arrive: 16, knock: 20 };
+const CUES = { drips: [0, 4, 8, 12], knock: 16 };
 
 export class Soundscape {
   on = false;
@@ -41,7 +41,6 @@ export class Soundscape {
   /** Called for every frame with the camera's place on its route. */
   move(place: number) { this.at = place; this.balance(0.45); }
   drip(side: number, near: number) { this.cue(CUES.drips[Math.floor(Math.random() * 4)], 0.75 * near, side * 0.8, 0.86 + Math.random() * 0.3); }
-  arrive() { this.cue(CUES.arrive, 0.34); }
   knock() { this.cue(CUES.knock, 0.9); }
 
   private async get(name: string) { const r = await fetch(`${this.folder}${name}.mp3`); if (!r.ok) throw new Error(`${name} did not load (${r.status})`); return r; }
@@ -61,7 +60,7 @@ export class Soundscape {
   private balance(ease: number) {
     if (!this.context) return; const p = this.at, now = this.context.currentTime, end = 1 - smoothstep(this.last - 1.1, this.last - 0.1, p), rooms = new Map<Bed, number>(); let most = 0;
     for (const { key, bed } of this.rooms) { const v = smoothstep(key - 2.3, key - 0.5, p) * (1 - smoothstep(key + 0.6, key + 2.1, p)); rooms.set(bed, Math.max(v, rooms.get(bed) ?? 0)); most = Math.max(most, v); }
-    const outside = 1 - smoothstep(2.4, 5, p), levels: Partial<Record<Bed, number>> = { ...Object.fromEntries(rooms), evening: outside, tunnel: smoothstep(1.7, 3.4, p) * (1 - 0.35 * most - 0.55 * (rooms.get('drawing') ?? 0)) };
+    const outside = 1 - smoothstep(2.4, 5, p), levels: Partial<Record<Bed, number>> = { ...Object.fromEntries(rooms), evening: outside, tunnel: smoothstep(1.7, 3.4, p) * (1 - 0.35 * most) };
     for (const [bed, { level, tone, set }] of this.channels) {
       const loud = (levels[bed] ?? 0) * end, bright = bed === 'evening' ? 260 * (12000 / 260) ** (1 - smoothstep(2.1, 3.7, p)) : 12000;
       if (Math.abs(loud - set[0]) > 0.004 || (loud === 0 && set[0] > 0)) { set[0] = loud; level.gain.setTargetAtTime(loud, now, ease); }
