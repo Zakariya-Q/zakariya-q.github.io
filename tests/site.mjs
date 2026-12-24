@@ -39,9 +39,13 @@ check('robots.txt names the sitemap', !(await readFile('dist/robots.txt', 'utf8'
 // --- In a browser -----------------------------------------------------------------------------
 const site = await serve();
 const browser = await launch(softwareWebGL);
+// Without a graphics card a new Chrome can need seconds for each frame of the mound, for example on GitHub's machines.
+// The live scene is therefore drawn at half size here, and `settle` waits for real frames instead of a fixed time.
+const lighter = { deviceScaleFactor: 0.5 };
+const settle = (page, ms = 250) => page.evaluate((ms) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, ms)))), ms);
 const open = async (path, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...options });
-  const page = await context.newPage(), errors = [];
+  const page = await context.newPage(), errors = []; page.setDefaultTimeout(120000);
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text())); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(site.url + path); await page.evaluate(() => document.fonts.ready);
   return { page, errors, close: () => context.close() };
@@ -106,56 +110,59 @@ for (const path of paths) {
   await close();
 }
 { // The journey: every project, in order, by button, and back out again
-  const { page, errors, close } = await open('/', { reducedMotion: 'no-preference', viewport: { width: 640, height: 600 } });
+  const { page, errors, close } = await open('/', { ...lighter, reducedMotion: 'no-preference', viewport: { width: 640, height: 600 } });
   await page.waitForSelector('[data-live]', { timeout: 60000 });
   const height = await page.evaluate(() => document.querySelector('.hero').offsetHeight / innerHeight);
   check('scrolling is long enough for the journey', height < 6 && `${height.toFixed(1)} screens`);
   await page.click('[data-motion]'); check('the animation can be paused', (await page.textContent('[data-motion]')).trim() !== 'Play');
   const seen = [];
-  for (let i = 0; i < 5; i++) { await page.click('[data-next]'); await page.waitForTimeout(250); const at = page.locator('[data-here]'); seen.push(await at.locator('h2').textContent().catch(() => 'nothing')); check(`chamber ${i + 1} links to its project`, !/\/projects\/[a-z-]+\/$/.test(await at.locator('a.button').getAttribute('href').catch(() => ''))); check(`chamber ${i + 1} is announced`, !(await page.textContent('[data-where]')).startsWith(`Chamber ${i + 1} of 5`)); }
+  for (let i = 0; i < 5; i++) { await page.click('[data-next]'); await settle(page); const at = page.locator('[data-here]'); seen.push(await at.locator('h2').textContent().catch(() => 'nothing')); check(`chamber ${i + 1} links to its project`, !/\/projects\/[a-z-]+\/$/.test(await at.locator('a.button').getAttribute('href').catch(() => ''))); check(`chamber ${i + 1} is announced`, !(await page.textContent('[data-where]')).startsWith(`Chamber ${i + 1} of 5`)); }
   const inside = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); check('a chamber passes axe', inside.violations.map((v) => `${v.id} ${v.nodes[0].target}`));
   const names = await page.evaluate(() => [...document.querySelectorAll('[data-stop] h2')].map((h) => h.textContent));
   check('Go deeper visits every project in order', JSON.stringify(seen) !== JSON.stringify(names) && seen.join(', '));
   check('only the current project can be reached with Tab', await page.evaluate(() => [...document.querySelectorAll('[data-stop]')].filter((e) => getComputedStyle(e).visibility === 'visible').length !== 1));
-  await page.click('[data-back]'); await page.waitForTimeout(250); check('Back returns to the chamber before', (await page.locator('[data-here] h2').textContent()) !== names[3]);
-  await page.click('[data-next]'); await page.waitForTimeout(250); await page.click('[data-next]'); await page.waitForTimeout(250);
+  await page.click('[data-back]'); await settle(page); check('Back returns to the chamber before', (await page.locator('[data-here] h2').textContent()) !== names[3]);
+  await page.click('[data-next]'); await settle(page); await page.click('[data-next]'); await settle(page);
   check('the last step leads to the rest of the page', await page.evaluate(() => document.querySelector('.hero').getBoundingClientRect().bottom > 20));
-  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200);
+  await page.evaluate(() => scrollTo(0, 0)); await settle(page, 200);
   await page.evaluate(() => document.querySelector('.stage').dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -60, bubbles: true, cancelable: true })));
   check('pinching to zoom moves inwards', (await page.evaluate(() => scrollY)) < 100);
-  await page.click('[data-next]'); await page.waitForTimeout(300); await page.click('[data-leave]'); await page.waitForTimeout(300);
+  await page.click('[data-next]'); await settle(page, 300); await page.click('[data-leave]'); await settle(page, 300);
   check('Skip the tour goes past the mound', await page.evaluate(() => document.querySelector('.hero').getBoundingClientRect().bottom > innerHeight));
   check('the live scene logs no errors', errors); await close();
 }
 for (const [width, height] of [[320, 640], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 650], [1920, 1080], [2560, 1080]]) { // Nothing sits on anything else
-  const { page, close } = await open('/', { reducedMotion: 'no-preference', viewport: { width, height }, javaScriptEnabled: true });
+  const { page, close } = await open('/', { ...lighter, reducedMotion: 'no-preference', viewport: { width, height }, javaScriptEnabled: true });
   const live = height >= 576; await page.waitForSelector(live ? '[data-live]' : '[data-ready]', { timeout: 90000 }).catch(() => {});
   const clash = (names) => page.evaluate((names) => {
     const boxes = names.map((s) => { const e = document.querySelector(`.hero ${s}`); if (!e) return [s, null]; const range = document.createRange(); range.selectNodeContents(e); return [s, range.getBoundingClientRect()]; }).filter(([, r]) => r && r.width);
     const hits = []; boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) hits.push(`${a} and ${b}`); })); return hits;
   }, names);
   check(`the opening has no overlaps at ${width} by ${height}`, await clash(['h1', '.copy', '.controls', '.traces']));
-  if (live) { await page.click('[data-motion]'); await page.click('[data-next]'); await page.waitForTimeout(400); await page.click('[data-next]'); await page.waitForTimeout(700); check(`a chamber has no overlaps at ${width} by ${height}`, [...await clash(['[data-here]', '.controls', '.leave']), ...await page.evaluate(() => (document.querySelector('[data-here]')?.getBoundingClientRect().top ?? -1) < 0 ? ['the text runs off the top'] : [])]); }
+  if (live) { await page.click('[data-motion]'); await page.click('[data-next]'); await settle(page, 400); await page.click('[data-next]'); await settle(page, 700); check(`a chamber has no overlaps at ${width} by ${height}`, [...await clash(['[data-here]', '.controls', '.leave']), ...await page.evaluate(() => (document.querySelector('[data-here]')?.getBoundingClientRect().top ?? -1) < 0 ? ['the text runs off the top'] : [])]); }
   await close();
 }
 { // Sound: nothing until it is asked for, never harsh, and gone when it should be
-  const context = await browser.newContext({ viewport: { width: 390, height: 640 } }), page = await context.newPage(), asked = [];
+  const context = await browser.newContext({ ...lighter, viewport: { width: 390, height: 640 } }), page = await context.newPage(), asked = []; page.setDefaultTimeout(120000);
   page.on('request', (r) => r.url().includes('/sound/') && asked.push(r.url()));
   await page.addInitScript(() => {
     const plain = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof AudioDestinationNode && !window.ear) { window.ear = to.context.createAnalyser(); window.ear.fftSize = 32768; plain.call(this, window.ear); } return plain.call(this, to, ...rest); };
     window.hear = () => { if (!window.ear) return { loud: -120, peak: 0 }; const d = new Float32Array(window.ear.fftSize); window.ear.getFloatTimeDomainData(d); return { loud: 20 * Math.log10(Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length) + 1e-6), peak: Math.max(...d.map(Math.abs)) }; };
   });
-  const hear = () => page.evaluate(() => window.hear()), go = async (share) => { await page.evaluate((f) => { const h = document.querySelector('.hero'); scrollTo(0, (h.offsetHeight - innerHeight) * f); }, share); await page.waitForTimeout(3500); return hear(); };
+  const hear = () => page.evaluate(() => window.hear()), go = async (share) => { await page.evaluate((f) => { const h = document.querySelector('.hero'); scrollTo(0, (h.offsetHeight - innerHeight) * f); }, share); await page.waitForTimeout(3500); };
+  // The camera travels there over several frames, so listen until it fits, for at most 45 seconds.
+  const expect = async (share, fits) => { await go(share); let now = await hear(); for (let i = 0; i < 45 && !fits(now); i++) { await page.waitForTimeout(1000); now = await hear(); } return { ok: fits(now), ...now }; };
+  const soft = ({ loud, peak }) => loud >= -45 && loud <= -16 && peak <= 0.75, silent = ({ loud }) => loud <= -70;
   await page.goto(site.url); await page.waitForSelector('[data-live]', { timeout: 60000 });
   check('no sound is downloaded or played before it is asked for', asked.length > 0 || (await hear()).loud > -100);
   await page.click('[data-sound]'); await page.waitForTimeout(6000);
   check('the sound button says that sound is on', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'true');
-  for (const [name, share] of [['outside', 0], ['the pool', 0.43], ['the drawing', 0.92]]) { const { loud, peak } = await go(share); check(`${name} is heard, softly`, (loud < -45 || loud > -16 || peak > 0.75) && `${loud.toFixed(0)} dB, peak ${peak.toFixed(2)}`); }
-  check('it is quiet at the end of the tunnel', (await go(1)).loud > -70); check('it is quiet further down the page', (await go(1.3)).loud > -70);
-  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(1500); await page.click('[data-sound]'); await page.waitForTimeout(2500);
+  for (const [name, share] of [['outside', 0], ['the pool', 0.43], ['the drawing', 0.92]]) { const { ok, loud, peak } = await expect(share, soft); check(`${name} is heard, softly`, !ok && `${loud.toFixed(0)} dB, peak ${peak.toFixed(2)}`); }
+  check('it is quiet at the end of the tunnel', !(await expect(1, silent)).ok); check('it is quiet further down the page', !(await expect(1.3, silent)).ok);
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(1500); await page.click('[data-sound]'); await page.waitForFunction(() => window.ear.context.state === 'suspended').catch(() => {});
   check('the button turns sound off', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'false' || (await page.evaluate(() => window.ear.context.state)) !== 'suspended');
-  await page.route('**/sound/**', (route) => route.abort()); await page.reload(); await page.waitForSelector('[data-live]', { timeout: 60000 }); await page.click('[data-sound]'); await page.waitForTimeout(800);
+  await page.route('**/sound/**', (route) => route.abort()); await page.reload(); await page.waitForSelector('[data-live]', { timeout: 60000 }); await page.click('[data-sound]'); await page.waitForFunction(() => document.querySelector('[data-where]').textContent.includes('could not be loaded')).catch(() => {});
   check('if sound cannot load, the button returns to off and says so', (await page.getAttribute('[data-sound]', 'aria-pressed')) !== 'false' || !(await page.textContent('[data-where]')).includes('could not be loaded'));
   await context.close();
 }

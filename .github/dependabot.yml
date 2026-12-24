@@ -4,7 +4,10 @@ updates:
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
-    groups: { packages: { patterns: ['*'] } }
+    groups: { packages: { patterns: ['*'], update-types: [minor, patch] } }
+    ignore:
+      - dependency-name: typescript # the type checker does not support version 7 yet
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
